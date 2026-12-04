@@ -3,7 +3,45 @@ import type { ResourceConfigGroups } from './ResourceConfigGroups';
 import { flattenResourceGroups } from './ResourceConfigGroups';
 import type { DataRecord } from '@nubitio/core';
 
-const stringResourceCache = new Map<string, ResourceConfig>();
+interface CachedResource {
+  overrides: unknown;
+  resource: ResourceConfig;
+}
+
+const stringResourceCache = new Map<string, CachedResource>();
+
+/**
+ * Whether two override objects are the same configuration. The cache key is the JSON of the
+ * overrides, which drops functions and flattens React elements: two calls with different
+ * handlers share a key. Data is compared by value; functions, elements and any other
+ * non-plain object by reference, so a handler that closes over a newer render is never
+ * answered with the resource of an older one.
+ */
+function sameOverrides(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return (
+      Array.isArray(a) &&
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((item, index) => sameOverrides(item, b[index]))
+    );
+  }
+
+  const plain = (value: object) => Object.getPrototypeOf(value) === Object.prototype;
+  if (!plain(a) || !plain(b) || '$$typeof' in a || '$$typeof' in b) return false;
+
+  const left = a as Record<string, unknown>;
+  const right = b as Record<string, unknown>;
+  const keys = Object.keys(left);
+
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every((key) => key in right && sameOverrides(left[key], right[key]))
+  );
+}
 
 function cacheKey(apiUrl: string, overrides?: DataRecord): string | null {
   if (!overrides) return apiUrl;
@@ -44,8 +82,9 @@ export function defineResource<T extends DataRecord = DataRecord>(
   overrides?: Partial<Omit<ResourceConfig<T>, 'apiUrl'>> & { id?: string },
 ): ResourceConfig<T> {
   const key = cacheKey(apiUrl, overrides as DataRecord | undefined);
-  if (key !== null && stringResourceCache.has(key)) {
-    return stringResourceCache.get(key)! as ResourceConfig<T>;
+  const cached = key === null ? undefined : stringResourceCache.get(key);
+  if (cached && sameOverrides(cached.overrides, overrides)) {
+    return cached.resource as ResourceConfig<T>;
   }
 
   const id = overrides?.id ?? deriveId(apiUrl);
@@ -57,7 +96,7 @@ export function defineResource<T extends DataRecord = DataRecord>(
   } as ResourceConfig<T>;
 
   if (key !== null) {
-    stringResourceCache.set(key, resource as ResourceConfig);
+    stringResourceCache.set(key, { overrides, resource: resource as ResourceConfig });
   }
 
   return resource;

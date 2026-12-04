@@ -11,7 +11,7 @@ import {
 } from '@nubitio/core';
 
 import { NativeFormView } from './NativeFormView';
-import { identityField, numberField, textField } from '../field/FieldBuilders';
+import { enumField, identityField, numberField, textField } from '../field/FieldBuilders';
 import { ResourceStoreProvider, type ResourceStore } from '../data/ResourceStore';
 
 beforeAll(() => {
@@ -121,6 +121,25 @@ describe('NativeFormView master-detail layout', () => {
     expect(container.querySelector('.nb-form__column--aside .nb-form__section-head')).toBeNull();
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Cement' } });
     expect(screen.getByText('Record: Cement')).toBeDefined();
+  });
+  it('offers an enum as side-by-side choices when asked, and as a dropdown otherwise', () => {
+    const kinds = [
+      { value: 'GOOD', text: 'Good' },
+      { value: 'SERVICE', text: 'Service' },
+    ];
+    const { container } = renderForm({
+      fields: [
+        { ...enumField(kinds).name('kind').label('Kind').build(), formControl: 'segmented' },
+        enumField(kinds).name('other').label('Other').build(),
+      ],
+      presentationContext: { presentationMode: 'page' },
+    });
+    const group = screen.getByRole('group', { name: 'Kind' });
+    expect(container.querySelectorAll('.nb-segmented-control')).toHaveLength(1);
+    const service = screen.getByRole('button', { name: 'Service' });
+    expect(service.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(service);
+    expect(group.querySelector('.nb-segmented-control__btn--active')?.textContent).toBe('Service');
   });
   it('marks a form with lines and no visible header fields as detail-only', () => {
     const { container } = renderForm({

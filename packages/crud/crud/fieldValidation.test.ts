@@ -44,6 +44,14 @@ describe('validateFieldContract — hydra', () => {
     ).not.toThrow();
   });
 
+  it('accepts the form control of an enum in an override', () => {
+    expect(() =>
+      validateFieldContract(
+        hydra([{ kind: 'override', key: 'kind', patch: { formControl: 'segmented' } }]),
+      ),
+    ).not.toThrow();
+  });
+
   it('rejects a strategy other than augment', () => {
     const issues = issuesFrom(() =>
       validateFieldContract({ source: 'hydra', strategy: 'replace', directives: [] } as never),

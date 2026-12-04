@@ -141,6 +141,10 @@ formLayout: {
 }
 ```
 
+An enum with two to four short, mutually exclusive options can show them side by side
+instead of in a dropdown: set `formControl: 'segmented'` on the field (or in a field
+contract override). The grid, the filter and the saved value do not change.
+
 ### Hierarchical resources
 
 Use the native TreeList for parent-linked resources such as a chart of accounts,

@@ -99,6 +99,29 @@ describe('NativeFormView master-detail layout', () => {
     fireEvent.change(screen.getByLabelText('Price'), { target: { value: '25' } });
     expect(screen.getByText('Value: 25')).toBeDefined();
   });
+  it('lays a record out with a live header and section titles beside the fields', () => {
+    const { container } = renderForm({
+      fields: [
+        textField().name('name').label('Name').build(),
+        textField().name('notes').label('Notes').build(),
+      ],
+      presentationContext: { presentationMode: 'page' },
+      formLayout: {
+        type: 'columns',
+        sectionTitles: 'side',
+        renderHeader: (data) => <output>Record: {String(data.name ?? '')}</output>,
+        main: [{ label: 'Identity', description: 'How it is found', fields: ['name'] }],
+        aside: [{ label: 'Additional', fields: ['notes'] }],
+      },
+    });
+    const main = container.querySelector('.nb-form__column--side-titles');
+    expect(main?.querySelector('.nb-form__section-head')?.textContent).toContain('Identity');
+    expect(main?.querySelector('.nb-form__section-content')?.textContent).toContain('Name');
+    // The aside keeps its titles on top.
+    expect(container.querySelector('.nb-form__column--aside .nb-form__section-head')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Cement' } });
+    expect(screen.getByText('Record: Cement')).toBeDefined();
+  });
   it('marks a form with lines and no visible header fields as detail-only', () => {
     const { container } = renderForm({
       fields: headerFields,

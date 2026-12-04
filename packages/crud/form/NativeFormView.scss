@@ -57,6 +57,52 @@
   margin-bottom: var(--space-2);
 }
 
+// ── Record layout: one card, each section's title beside its fields ────────────
+
+.nb-form__record-header {
+  min-width: 0;
+}
+
+.nb-form__column--side-titles {
+  background: var(--surface-1);
+  border: 1px solid var(--border-color);
+  border-radius: var(--nb-radius-md, var(--radius-lg));
+  gap: 0;
+
+  .nb-form__section,
+  .nb-form__section:first-child {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    border-top: 1px solid var(--border-color);
+  }
+
+  .nb-form__section:first-child {
+    border-top: 0;
+  }
+}
+
+.nb-form__section--side-title {
+  display: grid;
+  gap: var(--space-4) var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.nb-form__section-head,
+.nb-form__section-content {
+  min-width: 0;
+}
+
+.nb-form__section--side-title .nb-form__section-description {
+  margin-bottom: 0;
+}
+
+@container (min-width: 720px) {
+  .nb-form__section--side-title {
+    grid-template-columns: minmax(0, var(--nb-form-section-title-width, 200px)) minmax(0, 1fr);
+  }
+}
+
 html[data-visual-style='nubit'] .nb-form {
   .nb-form__field {
     gap: var(--space-2);

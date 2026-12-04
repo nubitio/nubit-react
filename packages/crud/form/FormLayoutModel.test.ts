@@ -44,4 +44,19 @@ describe('column form layout', () => {
     expect(model.main[0].description).toBe('Final price');
     expect(model.main[0].renderAfter).toBe(renderAfter);
   });
+
+  it('carries the record options of a columns layout, with titles on top by default', () => {
+    const renderHeader = () => 'Header';
+    const plain = buildFormLayoutModel(fields, { type: 'columns', main: [], aside: [] }, 'Other');
+    const record = buildFormLayoutModel(
+      fields,
+      { type: 'columns', main: [], aside: [], sectionTitles: 'side', renderHeader },
+      'Other',
+    );
+    if (plain.type !== 'columns' || record.type !== 'columns') throw new Error('Expected columns');
+    expect(plain.sectionTitles).toBe('top');
+    expect(plain.renderHeader).toBeUndefined();
+    expect(record.sectionTitles).toBe('side');
+    expect(record.renderHeader).toBe(renderHeader);
+  });
 });

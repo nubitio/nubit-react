@@ -125,6 +125,22 @@ section; duplicate assignments mount only once. `renderAfter` receives read-only
 current form data and must not perform side effects. It can display summaries,
 but pricing/tax/stock rules remain in the application and backend.
 
+For a master-data record (a product, a customer), a `columns` layout takes two more
+options. `sectionTitles: 'side'` puts each main section's title and description to the
+left of its fields and joins the main sections into one card; it falls back to titles on
+top when the form is narrow. `renderHeader` receives the same read-only snapshot and
+renders above both columns: the place for who or what the record is.
+
+```tsx
+formLayout: {
+  type: 'columns',
+  sectionTitles: 'side',
+  renderHeader: (data) => <RecordIdentity name={data.name} code={data.code} />,
+  main: [{ label: 'Identity', description: 'How it is found.', fields: ['name', 'code'] }],
+  aside: [{ label: 'Image', fields: ['photo'] }],
+}
+```
+
 ### Hierarchical resources
 
 Use the native TreeList for parent-linked resources such as a chart of accounts,

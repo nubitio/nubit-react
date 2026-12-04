@@ -82,7 +82,9 @@
   }
 }
 
-.nb-form__section--side-title {
+// Scoped to the column: the base `.nb-form__section` rule comes later in this file and sets
+// `display: flex`, which a bare class of the same weight would lose to.
+.nb-form__column--side-titles .nb-form__section--side-title {
   display: grid;
   gap: var(--space-4) var(--space-6);
   grid-template-columns: minmax(0, 1fr);
@@ -98,7 +100,7 @@
 }
 
 @container (min-width: 720px) {
-  .nb-form__section--side-title {
+  .nb-form__column--side-titles .nb-form__section--side-title {
     grid-template-columns: minmax(0, var(--nb-form-section-title-width, 200px)) minmax(0, 1fr);
   }
 }

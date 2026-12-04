@@ -24,6 +24,18 @@ export type FormLayout =
       type: 'columns';
       main: FormSection[];
       aside: FormSection[];
+      /**
+       * Where a main section's title and description sit. `'top'` (default) heads each
+       * section's own card; `'side'` puts them in a column to the left of the fields and
+       * joins the main sections into one card, the layout of a master-data record.
+       * Falls back to `'top'` when the form is too narrow.
+       */
+      sectionTitles?: 'top' | 'side';
+      /**
+       * Reactive, read-only content above both columns: who or what this record is
+       * (name, code, status), drawn from the values being edited.
+       */
+      renderHeader?: (data: Readonly<FormDataSnapshot>) => ReactNode;
     };
 import type { ReactNode } from 'react';
 import type { FormDataSnapshot } from './FormDataSnapshot';

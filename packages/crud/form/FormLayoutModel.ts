@@ -20,6 +20,8 @@ export type FormLayoutModel =
       main: FormLayoutGroup[];
       aside: FormLayoutGroup[];
       overflow?: FormLayoutGroup;
+      sectionTitles: 'top' | 'side';
+      renderHeader?: Extract<FormLayout, { type: 'columns' }>['renderHeader'];
     }
   | { type: 'sections'; sections: FormLayoutGroup[]; overflow?: FormLayoutGroup };
 
@@ -95,6 +97,8 @@ export function buildFormLayoutModel(
       main,
       aside,
       overflow: overflow.length > 0 ? { label: overflowLabel, fields: overflow } : undefined,
+      sectionTitles: formLayout.sectionTitles ?? 'top',
+      renderHeader: formLayout.renderHeader,
     };
   }
 

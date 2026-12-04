@@ -1094,7 +1094,23 @@ export const NativeFormView = forwardRef<FormHandle, FormViewOptions>((options, 
     );
   };
 
-  const renderGroup = (group: FormLayoutGroup, singleColumn = false) => {
+  const renderGroup = (group: FormLayoutGroup, singleColumn = false, sideTitle = false) => {
+    if (sideTitle && !group.collapsible) {
+      return (
+        <section key={group.label} className="nb-form__section nb-form__section--side-title">
+          <div className="nb-form__section-head">
+            <h3 className="nb-form__section-title">{group.label}</h3>
+            {group.description && (
+              <p className="nb-form__section-description">{group.description}</p>
+            )}
+          </div>
+          <div className="nb-form__section-content">
+            {renderFields(group.fields, { avoidOrphanFields: group.avoidOrphanFields })}
+            {group.renderAfter?.(formData)}
+          </div>
+        </section>
+      );
+    }
     if (group.collapsible) {
       return (
         <details
@@ -1182,16 +1198,22 @@ export const NativeFormView = forwardRef<FormHandle, FormViewOptions>((options, 
       );
     }
     if (layout.type === 'columns') {
+      const sideTitles = layout.sectionTitles === 'side';
       return (
-        <div className="nb-form__columns">
-          <div className="nb-form__column">
-            {layout.main.map((group) => renderGroup(group))}
-            {layout.overflow && renderGroup(layout.overflow)}
+        <>
+          {layout.renderHeader && (
+            <div className="nb-form__record-header">{layout.renderHeader(formData)}</div>
+          )}
+          <div className="nb-form__columns">
+            <div className={`nb-form__column${sideTitles ? ' nb-form__column--side-titles' : ''}`}>
+              {layout.main.map((group) => renderGroup(group, false, sideTitles))}
+              {layout.overflow && renderGroup(layout.overflow, false, sideTitles)}
+            </div>
+            <div className="nb-form__column nb-form__column--aside">
+              {layout.aside.map((group) => renderGroup(group, true))}
+            </div>
           </div>
-          <div className="nb-form__column nb-form__column--aside">
-            {layout.aside.map((group) => renderGroup(group, true))}
-          </div>
-        </div>
+        </>
       );
     }
     return renderFields(layout.fields);

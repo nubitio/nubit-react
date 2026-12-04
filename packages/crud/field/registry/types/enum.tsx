@@ -1,5 +1,5 @@
 import React from 'react';
-import { Badge, type BadgeVariant } from '@nubitio/ui';
+import { Badge, SegmentedControl, type BadgeVariant } from '@nubitio/ui';
 import type { FieldTypeModule } from '../FieldTypeModule';
 import { FilterValueDropdown, filterControlId } from '../filterHelpers';
 import { NativeEnumSelect } from '../../../form/LookupControls';
@@ -47,20 +47,33 @@ export const enumTypeModule: FieldTypeModule = {
   },
   serializeFormValue: (_field, value) => serializeOptionalTextValue(value),
   serializeDetailValue: () => KEEP,
-  ControlRender: ({ field, value, errorClass, disabled, readOnly, setFieldValue, commonProps }) => (
-    <NativeEnumSelect
-      className={`nb-form__control${errorClass}`}
-      disabled={disabled}
-      field={field}
-      id={`nb-form-${field.name}`}
-      readOnly={readOnly}
-      required={field.required}
-      invalid={commonProps['aria-invalid']}
-      describedBy={commonProps['aria-describedby']}
-      value={value}
-      onChange={(nextValue) => setFieldValue(field.name, nextValue)}
-    />
-  ),
+  ControlRender: ({ field, value, errorClass, disabled, readOnly, setFieldValue, commonProps }) =>
+    field.formControl === 'segmented' ? (
+      <SegmentedControl
+        className={`nb-form__segmented${errorClass}`}
+        ariaLabel={field.label}
+        value={value == null ? '' : String(value)}
+        options={(field.data ?? []).map((item) => ({
+          value: String(item['value'] ?? ''),
+          label: String(item['text'] ?? item['value'] ?? ''),
+          disabled: disabled || readOnly,
+        }))}
+        onChange={(nextValue) => setFieldValue(field.name, nextValue)}
+      />
+    ) : (
+      <NativeEnumSelect
+        className={`nb-form__control${errorClass}`}
+        disabled={disabled}
+        field={field}
+        id={`nb-form-${field.name}`}
+        readOnly={readOnly}
+        required={field.required}
+        invalid={commonProps['aria-invalid']}
+        describedBy={commonProps['aria-describedby']}
+        value={value}
+        onChange={(nextValue) => setFieldValue(field.name, nextValue)}
+      />
+    ),
   FilterCellRender: (cell) => {
     const { field, value, t, onSelectChange } = cell;
     return (

@@ -57,6 +57,12 @@
   margin-bottom: var(--space-2);
 }
 
+// A segmented enum fills its column so the choices line up with the fields around it.
+.nb-form__segmented {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
 // ── Record layout: one card, each section's title beside its fields ────────────
 
 .nb-form__record-header {

@@ -104,6 +104,7 @@ const FIELD_KEYS = [
   'order',
   'presentation',
   'toneByValue',
+  'formControl',
   'mappingReason',
   'columnGroup',
   'cardRole',

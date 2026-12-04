@@ -113,6 +113,11 @@ export interface Field {
 
   /** Optional semantic presentation selected from backend metadata. */
   presentation?: 'badge';
+  /**
+   * How an enum is chosen in a form. `'select'` (default) is a dropdown; `'segmented'`
+   * shows every option side by side, for two to four short, mutually exclusive choices.
+   */
+  formControl?: 'select' | 'segmented';
   /** Visual tone per enum value when `presentation` is `badge`. */
   toneByValue?: Record<string, string>;
 

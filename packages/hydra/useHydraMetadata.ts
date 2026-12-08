@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useCoreHttpClient, type CoreHttpClient } from '@nubitio/core';
 import { useCoreConfig } from '@nubitio/core';
 import { parseHydraDoc, parseOpenApiDoc } from './openApiParser';
+import { readStoredApiDoc, storeApiDoc } from './apiDocStore';
 import type { HydraApiDoc, HydraEntrypointHrefs, OpenApiDoc, ApiDoc } from './types';
 
 const JSONLD_URL = '/api/docs.jsonld';
@@ -118,7 +119,15 @@ export function useHydraMetadata(): UseHydraMetadataResult {
   const { locale } = useCoreConfig();
   const { data, error, isPending } = useQuery<ApiDoc, Error>({
     queryKey: [...API_DOC_QUERY_KEY, locale],
-    queryFn: () => fetchApiDoc(httpClient),
+    queryFn: async () => {
+      const apiDoc = await fetchApiDoc(httpClient);
+      storeApiDoc(locale, apiDoc);
+      return apiDoc;
+    },
+    // The copy from the last page load renders at once; dated at 0 it is always stale, so the
+    // query still fetches on mount and replaces it (see apiDocStore).
+    initialData: () => readStoredApiDoc(locale),
+    initialDataUpdatedAt: 0,
     staleTime: isDev ? 0 : 5 * 60_000, // 0 in dev, 5 min in prod
     refetchOnWindowFocus: isDev,
     refetchOnReconnect: isDev,

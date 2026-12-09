@@ -46,6 +46,25 @@ export function createRemoteSource(
   });
 }
 
+/**
+ * What createRemoteSource would ask the server for, as text: two fields with the same key
+ * load the same options. Null when part of it cannot be written as JSON.
+ */
+export function optionSourceKey(field: Field, prependData?: FormDataRecord[]): string | null {
+  try {
+    return JSON.stringify([
+      field.url ?? '',
+      field.valueField,
+      field.byKeyUrl ?? null,
+      fieldFilters(field) ?? null,
+      field.loadOptions,
+      prependData ?? null,
+    ]);
+  } catch {
+    return null;
+  }
+}
+
 export function fieldKeyValue(field: Field, item: DataRecord): unknown {
   if (field.valueField === '_iri') return item['_iri'] ?? item['@id'] ?? item['id'];
   return item[field.valueField] ?? item['value'] ?? item['id'] ?? item['@id'];

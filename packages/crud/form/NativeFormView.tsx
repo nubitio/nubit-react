@@ -47,7 +47,7 @@ import { useFormSubmit } from './useFormSubmit';
 import { useFormValidation } from './useFormValidation';
 import { type DetailFieldErrors, mapApiViolations } from './FormApiViolations';
 import { resolveSummaryText, type DetailSummaryOptions } from '../summary';
-import { createRemoteSource, fieldKeyValue } from './fieldOptionSource';
+import { createRemoteSource, fieldKeyValue, optionSourceKey } from './fieldOptionSource';
 import { getFieldTypeModule } from '../field/registry/registry';
 import type { DetailCellProps, FormControlContext } from '../field/registry/FieldTypeModule';
 import { renderDefaultDetailCell } from '../field/registry/controlHelpers';
@@ -618,19 +618,25 @@ export const NativeFormView = forwardRef<FormHandle, FormViewOptions>((options, 
     emit(FORM_EVENTS.ROW_UPDATED, accessors.getDetailRows());
   }, [accessors, emit]);
 
+  // A CRUD page mounts its form closed (operation null) next to the grid. Its option lists
+  // load when the form is first put to use, not with the page, and each list is asked for
+  // once: a re-render that rebuilds the fields with the same source does not repeat it.
+  const optionsIdle = options.operation === null;
+  const loadedOptionSources = useRef(new Map<string, string>());
   useEffect(() => {
+    if (optionsIdle) return;
     optionFields.forEach((field) => {
       if (field.type !== FieldType.ENTITY && field.type !== FieldType.TAGS) return;
       if (!field.url) {
         setRemoteOptions((current) => ({ ...current, [field.name]: field.data ?? [] }));
         return;
       }
-      const source = createRemoteSource(
-        field,
-        httpClient,
-        resourceStoreFactory,
-        accessors.getPrependData(field.name),
-      );
+      const prependData = accessors.getPrependData(field.name);
+      const sourceKey = optionSourceKey(field, prependData);
+      if (sourceKey !== null && loadedOptionSources.current.get(field.name) === sourceKey) return;
+      if (sourceKey === null) loadedOptionSources.current.delete(field.name);
+      else loadedOptionSources.current.set(field.name, sourceKey);
+      const source = createRemoteSource(field, httpClient, resourceStoreFactory, prependData);
       source
         .load({ take: 50 })
         .then((result) => {
@@ -644,10 +650,22 @@ export const NativeFormView = forwardRef<FormHandle, FormViewOptions>((options, 
           }
         })
         .catch(() => {
+          // A failed list is asked for again the next time the form is used.
+          if (loadedOptionSources.current.get(field.name) === sourceKey) {
+            loadedOptionSources.current.delete(field.name);
+          }
           setRemoteOptions((current) => ({ ...current, [field.name]: field.data ?? [] }));
         });
     });
-  }, [accessors, httpClient, optionFields, resourceStoreFactory, setFieldValue]);
+  }, [
+    accessors,
+    httpClient,
+    optionFields,
+    optionsIdle,
+    options.operationVersion,
+    resourceStoreFactory,
+    setFieldValue,
+  ]);
 
   useEffect(() => {
     fields.forEach((field) => {

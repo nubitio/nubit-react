@@ -11,7 +11,13 @@ import {
 } from '@nubitio/core';
 
 import { NativeFormView } from './NativeFormView';
-import { enumField, identityField, numberField, textField } from '../field/FieldBuilders';
+import {
+  entityField,
+  enumField,
+  identityField,
+  numberField,
+  textField,
+} from '../field/FieldBuilders';
 import { ResourceStoreProvider, type ResourceStore } from '../data/ResourceStore';
 
 beforeAll(() => {
@@ -312,4 +318,72 @@ it('shows an inline action error and allows retry', async () => {
   expect(screen.queryByText('internal details')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Lookup' }));
   await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Found'));
+});
+
+describe('NativeFormView option lists', () => {
+  const supplierField = () =>
+    entityField('/api/suppliers', 'id', 'name').name('supplier').label('Supplier').build();
+
+  function renderWithLoads(operation: 'add' | 'edit' | null) {
+    const loads: Array<{ url: string; options: unknown }> = [];
+    const factory = ({ url }: { url: string }): ResourceStore => ({
+      load: async (options) => {
+        loads.push({ url, options });
+        return { data: [{ id: 1, name: 'Acme' }], totalCount: 1, summary: null };
+      },
+    });
+    const tree = (op: 'add' | 'edit' | null) => (
+      <CoreHttpProvider client={httpClient}>
+        <CoreRuntimeProvider>
+          <ResourceStoreProvider factory={factory}>
+            <NativeFormView url="/api/orders" fields={[supplierField()]} operation={op} />
+          </ResourceStoreProvider>
+        </CoreRuntimeProvider>
+      </CoreHttpProvider>
+    );
+    const view = render(tree(operation));
+    // The form's own preload asks for the first page alone; a combobox that opens adds a cursor.
+    const preloads = () => loads.filter((load) => JSON.stringify(load.options) === '{"take":50}');
+    return { preloads, rerender: (op: 'add' | 'edit' | null) => view.rerender(tree(op)) };
+  }
+
+  it('waits until a closed form is put to use before loading its options', async () => {
+    const { preloads, rerender } = renderWithLoads(null);
+    await act(async () => {});
+    expect(preloads()).toHaveLength(0);
+
+    rerender('add');
+    await waitFor(() => expect(preloads()).toHaveLength(1));
+    expect(preloads()[0]?.url).toBe('/api/suppliers');
+  });
+
+  it('loads a list once when re-renders rebuild the same fields', async () => {
+    const { preloads, rerender } = renderWithLoads('add');
+    await waitFor(() => expect(preloads()).toHaveLength(1));
+    rerender('add');
+    rerender('add');
+    await act(async () => {});
+    expect(preloads()).toHaveLength(1);
+  });
+
+  it('loads at once in a form that is not driven by a CRUD page', async () => {
+    const loads: string[] = [];
+    render(
+      <CoreHttpProvider client={httpClient}>
+        <CoreRuntimeProvider>
+          <ResourceStoreProvider
+            factory={({ url }) => ({
+              load: async () => {
+                loads.push(url);
+                return { data: [], totalCount: 0, summary: null };
+              },
+            })}
+          >
+            <NativeFormView url="/api/orders" fields={[supplierField()]} />
+          </ResourceStoreProvider>
+        </CoreRuntimeProvider>
+      </CoreHttpProvider>,
+    );
+    await waitFor(() => expect(loads).toContain('/api/suppliers'));
+  });
 });

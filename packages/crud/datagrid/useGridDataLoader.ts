@@ -22,6 +22,15 @@ interface GridDataLoaderOptions {
   onContentReady: () => void;
 }
 
+/** The request a load would send, as text; null when it cannot be written as JSON. */
+function serializeLoadOptions(options: ResourceLoadOptions): string | null {
+  try {
+    return JSON.stringify(options);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Owns the remote-data state machine for the native grid. Rendering adapters
  * consume this state; stale-response handling and load transitions stay here.
@@ -49,6 +58,20 @@ export function useGridDataLoader({
   const [isLoading, setIsLoading] = useState(!manualLoad);
   const [loadError, setLoadError] = useState<{ status?: number } | null>(null);
   const loadSequence = useRef(0);
+  const lastAutoLoad = useRef<{ source: ResourceStore; options: string } | null>(null);
+
+  const buildLoadOptions = useCallback((): ResourceLoadOptions => {
+    const loadOptions: ResourceLoadOptions = {
+      filter: [...buildFilterExpression(filters, filterOperators, fields), ...(extraFilter ?? [])],
+      sort,
+      ...search,
+    };
+    if (paging) {
+      loadOptions.skip = page * pageSize;
+      loadOptions.take = pageSize;
+    }
+    return loadOptions;
+  }, [extraFilter, fields, filterOperators, filters, page, pageSize, paging, search, sort]);
 
   const loadRows = useCallback(async () => {
     if (data) {
@@ -65,15 +88,7 @@ export function useGridDataLoader({
 
     setIsLoading(true);
     const sequence = ++loadSequence.current;
-    const loadOptions: ResourceLoadOptions = {
-      filter: [...buildFilterExpression(filters, filterOperators, fields), ...(extraFilter ?? [])],
-      sort,
-      ...search,
-    };
-    if (paging) {
-      loadOptions.skip = page * pageSize;
-      loadOptions.take = pageSize;
-    }
+    const loadOptions = buildLoadOptions();
 
     try {
       const result = await source.load(loadOptions);
@@ -96,28 +111,23 @@ export function useGridDataLoader({
       setIsLoading(false);
       return [];
     }
-  }, [
-    data,
-    fields,
-    extraFilter,
-    filterOperators,
-    filters,
-    manualLoad,
-    onContentReady,
-    page,
-    pageSize,
-    paging,
-    search,
-    sort,
-    source,
-    suppliedGridSummary,
-  ]);
+  }, [buildLoadOptions, data, manualLoad, onContentReady, search, source, suppliedGridSummary]);
 
   useEffect(() => {
-    // Data fetching is the external synchronization this effect owns.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // A parent that re-renders hands the grid new field and filter objects with the same
+    // content. Asking the server again for the same page would only repeat the request and
+    // flash the loading state, so an automatic load runs when the request itself changes.
+    // An explicit loadRows() (refresh, after a save) always reaches the server.
+    if (!data && !manualLoad) {
+      const options = serializeLoadOptions(buildLoadOptions());
+      const last = lastAutoLoad.current;
+      if (options !== null && last?.source === source && last.options === options) return;
+      lastAutoLoad.current = options === null ? null : { source, options };
+    } else {
+      lastAutoLoad.current = null;
+    }
     void loadRows();
-  }, [loadRows]);
+  }, [buildLoadOptions, data, loadRows, manualLoad, source]);
 
   return {
     rows,

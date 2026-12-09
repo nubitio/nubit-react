@@ -209,16 +209,22 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
     onRowPreparedRef.current = options.onRowPrepared;
   }, [options.onRowPrepared]);
 
+  // Pages usually build the resource's fixed filter inline, so each render brings a new array
+  // with the same rules. The store, and with it a request to the server, changes only when the
+  // rules do.
+  const filterKey = JSON.stringify(options.filter ?? null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the rules, not the array.
+  const defaultFilterRules = useMemo(() => options.filter as unknown[][] | undefined, [filterKey]);
   const source = useMemo(
     () =>
       resourceStoreFactory({
         url: options.url,
         idField,
-        defaultFilterRules: options.filter as unknown[][] | undefined,
+        defaultFilterRules,
         defaultSortRules: sort,
         httpClient,
       }),
-    [httpClient, idField, options.filter, options.url, resourceStoreFactory, sort],
+    [defaultFilterRules, httpClient, idField, options.url, resourceStoreFactory, sort],
   );
 
   const notifyContentReady = useCallback(() => onContentReadyRef.current?.(), []);

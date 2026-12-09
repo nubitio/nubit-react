@@ -157,4 +157,75 @@ describe('useGridDataLoader', () => {
     await waitFor(() => expect(load).toHaveBeenCalledOnce());
     expect(load.mock.calls[0]?.[0].filter).toEqual([['parentId', '=', null]]);
   });
+
+  it('does not ask the server again when a re-render brings equal fields and filters', async () => {
+    const load = vi.fn().mockResolvedValue(result(1));
+    const source = { load } as ResourceStore;
+    const onContentReady = () => {};
+
+    const { result: hook, rerender } = renderHook(
+      ({ page }) =>
+        useGridDataLoader({
+          source,
+          // New objects on every render, with the same content, as an inline page definition gives.
+          fields: [textField().name('status').build()],
+          filters: { status: 'active' },
+          filterOperators: { status: '=' },
+          sort: [{ selector: 'createdAt', desc: true }],
+          page,
+          pageSize: 20,
+          paging: true,
+          manualLoad: false,
+          onContentReady,
+        }),
+      { initialProps: { page: 0 } },
+    );
+
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+    rerender({ page: 0 });
+    rerender({ page: 0 });
+    await waitFor(() => expect(hook.current.isLoading).toBe(false));
+    expect(load).toHaveBeenCalledTimes(1);
+
+    rerender({ page: 1 });
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+    expect(load).toHaveBeenLastCalledWith(expect.objectContaining({ skip: 20, take: 20 }));
+
+    await act(async () => {
+      await hook.current.loadRows();
+    });
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it('asks again for the same page when the data source changes', async () => {
+    const first = { load: vi.fn().mockResolvedValue(result(1)) } as ResourceStore;
+    const second = { load: vi.fn().mockResolvedValue(result(2)) } as ResourceStore;
+    const fields: Field[] = [];
+    const filters = {};
+    const filterOperators = {};
+    const sort: Array<{ selector: string; desc: boolean }> = [];
+    const onContentReady = () => {};
+
+    const { result: hook, rerender } = renderHook(
+      ({ source }) =>
+        useGridDataLoader({
+          source,
+          fields,
+          filters,
+          filterOperators,
+          sort,
+          page: 0,
+          pageSize: 20,
+          paging: true,
+          manualLoad: false,
+          onContentReady,
+        }),
+      { initialProps: { source: first } },
+    );
+
+    await waitFor(() => expect(first.load).toHaveBeenCalledTimes(1));
+    rerender({ source: second });
+    await waitFor(() => expect(hook.current.rows).toEqual([{ id: 2 }]));
+    expect(second.load).toHaveBeenCalledTimes(1);
+  });
 });

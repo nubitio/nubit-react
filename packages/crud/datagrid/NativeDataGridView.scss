@@ -1979,7 +1979,9 @@ html[data-density='compact'] .nb-datagrid .nb-badge {
 .nb-datagrid__sheet-root {
   inset: 0;
   position: fixed;
-  z-index: var(--z-popover);
+  // Above the shell (its bottom navigation sits at --z-shell-panel): at --z-popover the bar covered the last
+  // options of a row menu on a phone.
+  z-index: var(--z-shell-popover, var(--z-popover));
 }
 
 .nb-datagrid__sheet-scrim {

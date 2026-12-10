@@ -174,6 +174,10 @@ function applyCrudHints(field: Field, hints: CrudHints | undefined, fieldName?: 
     field.toneByValue = hints.toneByValue;
     applied.push('toneByValue');
   }
+  if (hints.labelByValue !== undefined) {
+    // Already applied to the enum options when the field was built.
+    applied.push('labelByValue');
+  }
   if (hints.currency !== undefined) {
     field.currency = hints.currency;
     applied.push(`currency=${hints.currency}`);
@@ -450,14 +454,22 @@ export function mapHydraSchemaToFields(
     // Rule 3.5 — enum'd scalar → select control with the allowed values.
     // The backend forwards `openapiContext: ['enum' => [...]]` into the docs;
     // a free-text input for a closed value set is a validation error waiting
-    // to happen. Option labels are humanised ('credit_note' → 'Credit Note').
+    // to happen. Option labels come from the `labelByValue` hint (translated
+    // by the backend) and otherwise are humanised ('credit_note' → 'Credit Note').
     if (isScalarEnum) {
+      const labelByValue = fieldSchema.crudHints?.labelByValue;
       const built = enumField(
-        enumOptions.map((value) => ({
-          value,
-          // Title-case each word: 'credit_note' → 'Credit Note', 'PEN' → 'PEN'.
-          text: toLabel(String(value)).replace(/\b[a-z]/g, (c) => c.toUpperCase()),
-        })),
+        enumOptions.map((value) => {
+          const given = labelByValue?.[String(value)];
+          return {
+            value,
+            // Title-case each word: 'credit_note' → 'Credit Note', 'PEN' → 'PEN'.
+            text:
+              typeof given === 'string' && given.trim() !== ''
+                ? given
+                : toLabel(String(value)).replace(/\b[a-z]/g, (c) => c.toUpperCase()),
+          };
+        }),
       )
         .name(name)
         .label(label)

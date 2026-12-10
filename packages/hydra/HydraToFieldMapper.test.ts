@@ -62,6 +62,27 @@ describe('mapHydraSchemaToFields', () => {
     expect(status?.toneByValue).toEqual({ draft: 'warning', paid: 'success' });
   });
 
+  it('labels enum options from the labelByValue hint and humanises the rest', () => {
+    const fields = mapHydraSchemaToFields(
+      schemaWith([
+        {
+          name: 'status',
+          range: 'xsd:string',
+          enumOptions: ['online', 'offline', 'pending_review'],
+          crudHints: { presentation: 'badge', labelByValue: { online: 'En línea', offline: '  ' } },
+        },
+      ]),
+    );
+
+    const status = fields.find((f) => f.name === 'status');
+    expect(status?.data).toEqual([
+      { value: 'online', text: 'En línea' },
+      { value: 'offline', text: 'Offline' },
+      { value: 'pending_review', text: 'Pending Review' },
+    ]);
+    expect(status?.mappingReason).toContain('labelByValue');
+  });
+
   it('forwards the currency and scale hints onto money fields', () => {
     const fields = mapHydraSchemaToFields(
       schemaWith([

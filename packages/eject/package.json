@@ -1,6 +1,6 @@
 {
   "name": "@nubitio/eject",
-  "version": "2.8.4",
+  "version": "2.9.0",
   "description": "Eject explicit resource definitions from Hydra API docs",
   "license": "MIT",
   "type": "module",

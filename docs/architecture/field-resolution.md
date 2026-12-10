@@ -49,6 +49,15 @@ After mapping, `x-crud` hints override inferred values.
 | `format`        | `currency` / `image` / `file` | —                   |
 | `readonly`      | Read-only in create/edit form | —                   |
 | `summable`      | Grid footer aggregate         | —                   |
+| `presentation`  | `badge` for an enum cell      | —                   |
+| `toneByValue`   | Badge tone per enum value     | —                   |
+| `labelByValue`  | Display label per enum value  | —                   |
+
+`labelByValue` (`{ online: 'En línea' }`) names enum options in the cell, the
+filter and the form select; values without an entry are humanised. The
+nubitio/api-platform docs normalizer fills it from
+`<property key>.options.<value>` translations, e.g. `server.status.options.online`
+next to `server.status.label`.
 
 ## Master-detail (embedded lines)
 

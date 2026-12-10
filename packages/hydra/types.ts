@@ -73,6 +73,14 @@ export interface CrudHints {
   /** Visual tone per enum value when `presentation` is `badge`. */
   toneByValue?: Record<string, string>;
   /**
+   * Display label per enum value, e.g. `{ online: 'En línea' }`. Used for the
+   * grid cell, the filter dropdown and the form select. Values without an
+   * entry keep the humanised value ('pending_review' → 'Pending Review').
+   * nubitio/api-platform fills it from `<property key>.options.<value>`
+   * translations, so most apps never write it by hand.
+   */
+  labelByValue?: Record<string, string>;
+  /**
    * MONEY fields only: the ISO 4217 currency to assume while the amount is
    * still empty (a fresh create form). A value with its own currency always
    * wins; without this hint the field falls back to

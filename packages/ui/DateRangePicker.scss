@@ -73,6 +73,9 @@
   min-width: 0;
   outline: none;
   padding: 0;
+  // An input's default width (about 20 characters) would set the picker's own width wherever it is sized from its
+  // content, such as a page header on a phone: size each input for one date and let flex grow it.
+  width: 10ch;
 
   &::placeholder {
     color: var(--text-secondary);

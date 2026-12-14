@@ -1101,7 +1101,8 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
                 pageAppearance ? (
                   <div className="nb-datagrid__heading">
                     <h1>{options.title}</h1>
-                    <p>{recordRangeLabel}</p>
+                    {/* The pager already says it; the heading only when there is no pager. */}
+                    {!(options.paging ?? true) && <p>{recordRangeLabel}</p>}
                   </div>
                 ) : (
                   <div className="grid-header">{options.title}</div>

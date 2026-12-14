@@ -142,8 +142,8 @@ importers:
         specifier: ^26.1.6
         version: 26.1.6
       devextreme-react:
-        specifier: ^26.1.6
-        version: 26.1.6(devextreme@26.1.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^26.1.7
+        version: 26.1.7(devextreme@26.1.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       i18next:
         specifier: ^27.2.2
         version: 27.2.2(typescript@6.0.3)
@@ -1927,10 +1927,10 @@ packages:
       react: 19.3.1
       react-dom: 19.3.1
 
-  devextreme-react@26.1.6:
-    resolution: {integrity: sha512-1k8r4lk37bzbtE6ECO5GIDRLrFq9vwcKeV/1IkN7ZApYG5snFrh4j2UbwZhlh2TsPLY5JVXEmiW04Dz/DubGkg==}
+  devextreme-react@26.1.7:
+    resolution: {integrity: sha512-YcngfwlcTMymZ+HLClfoKpG5TP/BftzUWwA5v1ibtHZfnqCaXmizf9WPtKzggxB8DyYAuFUfHQ6QkFh5TB3yUA==}
     peerDependencies:
-      devextreme: 26.1.6
+      devextreme: 26.1.7
       react: 19.3.1
       react-dom: 19.3.1
 
@@ -2446,8 +2446,8 @@ packages:
     resolution: {integrity: sha512-H0dkQoCa3b2VEeKQBOxFph+JAbcrQdE7KC0UkqwpLmv2EC4P41QXP+rqo9wYodACiG5/WM5s9oDApTU8utwj9g==}
     engines: {node: '>= 0.4'}
 
-  js-tokens@10.0.0:
-    resolution: {integrity: sha512-lM/UBzQmfJRo9ABXbPWemivdCW8V2G8FHaHdypQaIy523snUjog0W71ayWXTjiR+ixeMyVHN2XcpnTd/liPg/Q==}
+  js-tokens@10.0.2:
+    resolution: {integrity: sha512-DXL98F5NsFBwDz7kcb4UUlrg9ePDgBCPjK4inUYi5gahxsTrKNW8Oh6F3WAuh7hntbP41EL/DkUYccRsDfLQLQ==}
 
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
@@ -4780,7 +4780,7 @@ snapshots:
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       estree-walker: 3.0.3
-      js-tokens: 10.0.0
+      js-tokens: 10.0.2
 
   async-function@1.0.0: {}
 
@@ -5023,7 +5023,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  devextreme-react@26.1.6(devextreme@26.1.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  devextreme-react@26.1.7(devextreme@26.1.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       devextreme: 26.1.6
       prop-types: 15.8.1
@@ -5645,7 +5645,7 @@ snapshots:
       has-symbols: 1.1.0
       set-function-name: 2.0.2
 
-  js-tokens@10.0.0: {}
+  js-tokens@10.0.2: {}
 
   js-tokens@4.0.0: {}
 

@@ -36,18 +36,12 @@ Existing connections cannot be edited; delete and recreate to change one.
 
 ## Releasing
 
-Unchanged from before — the tag is the trigger:
-
-```bash
-node scripts/set-version.mjs X.Y.Z
-git commit -am "chore: set the version to X.Y.Z"
-# merge to main, then tag the merge commit
-git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z
-```
+CI creates the tag (Conventional Commits → SemVer, org `reusable-version-tag`) and runs `release.yml` on it with
+`workflow_dispatch`; the workflow file is still `release.yml`, so the trusted publisher does not change. Nobody runs
+`set-version.mjs` or tags by hand: the release job sets the tag's version before publishing.
 
 `main` is protected, so commits land through a PR first; the tag then points at
-the merge commit. The workflow validates the tag against
-`packages/core/package.json`, runs lint/typecheck/tests/build/publint, publishes
+the merge commit. The workflow sets the packages to the tag's version, runs lint/typecheck/tests/build/publint, publishes
 every package whose version is not yet on the registry, and creates a GitHub
 Release.
 

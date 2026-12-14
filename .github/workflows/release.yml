@@ -1,13 +1,14 @@
 name: Release
 
-# Lockstep release flow (no changelog files — notes live in GitHub Releases):
-#   1. node scripts/set-version.mjs X.Y.Z && commit
-#   2. git tag vX.Y.Z && git push --tags
-#   3. This workflow validates, publishes all packages to npm with provenance,
+# Lockstep semantic release (no changelog files — notes live in GitHub Releases):
+#   1. CI passes on main; its `version` job (org reusable-version-tag) reads the
+#      Conventional Commits since the last tag, creates the next tag vX.Y.Z and
+#      runs this workflow on it. Nobody tags or bumps package.json by hand.
+#   2. This workflow sets every package to the tag's version (set-version.mjs,
+#      not committed), validates, publishes all packages to npm with provenance,
 #      and creates a GitHub Release with auto-generated notes.
 #
-# Release candidates use the same flow with a prerelease version
-# (set-version.mjs 1.0.0-rc.1, tag v1.0.0-rc.1). They publish under the `rc`
+# Release candidates: Actions → CI on main with version v1.0.0-rc.1. They publish under the `rc`
 # dist-tag and are marked as prereleases on GitHub, so `npm install` keeps
 # resolving the last stable release. Consumers opt in with `^1.0.0-rc.1`,
 # which also matches the final 1.0.0 — no second edit when it ships.
@@ -25,6 +26,8 @@ on:
   push:
     tags:
       - 'v*.*.*'
+  # CI runs it on the tag it creates (reusable-version-tag): a tag pushed by CI triggers nothing.
+  workflow_dispatch:
 
 permissions:
   contents: write # create the GitHub Release
@@ -56,15 +59,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Verify tag matches package versions
-        run: |
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
-          PKG_VERSION=$(node -p "require('./packages/core/package.json').version")
-          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
-            echo "Tag $TAG_VERSION does not match package version $PKG_VERSION."
-            echo "Run: node scripts/set-version.mjs $TAG_VERSION  (and commit) before tagging."
-            exit 1
-          fi
+      # The tag is the version: package.json files in the repository are not bumped by hand.
+      - name: Set every package to the tag's version
+        run: node scripts/set-version.mjs "${GITHUB_REF_NAME#v}"
 
       - name: Lint
         run: pnpm lint

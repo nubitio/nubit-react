@@ -261,6 +261,70 @@ describe('NativeFormView validation and submission', () => {
   });
 });
 
+it('names a server error on a field the form does not show instead of the generic toast', async () => {
+  const notify = vi.fn();
+  vi.spyOn(httpClient, 'post').mockRejectedValueOnce({
+    status: 422,
+    data: {
+      violations: [
+        { propertyPath: 'plainPassword', message: 'This value is too short.' },
+        { propertyPath: 'name', message: 'Name already exists' },
+      ],
+    },
+  });
+  const ref = React.createRef<import('./FormHandle').FormHandle>();
+  render(
+    <CoreHttpProvider client={httpClient}>
+      <CoreRuntimeProvider runtime={{ notify }}>
+        <ResourceStoreProvider factory={() => store}>
+          <NativeFormView
+            url="/api/users"
+            ref={ref}
+            fields={[
+              textField().name('name').label('Name').build(),
+              textField().name('plainPassword').label('Password').visibleOnForm(false).build(),
+            ]}
+          />
+        </ResourceStoreProvider>
+      </CoreRuntimeProvider>
+    </CoreHttpProvider>,
+  );
+  await act(async () => {
+    ref.current!.save();
+  });
+  await waitFor(() =>
+    expect(notify).toHaveBeenCalledWith('Password: This value is too short.', 'error'),
+  );
+  expect(screen.getByText('Name already exists')).toBeDefined();
+});
+
+it('keeps the generic toast when every failing field is on the form but cannot be focused', async () => {
+  const notify = vi.fn();
+  vi.spyOn(httpClient, 'post').mockRejectedValueOnce({
+    status: 422,
+    data: { violations: [{ propertyPath: 'name', message: 'Name already exists' }] },
+  });
+  const ref = React.createRef<import('./FormHandle').FormHandle>();
+  render(
+    <CoreHttpProvider client={httpClient}>
+      <CoreRuntimeProvider runtime={{ notify }}>
+        <ResourceStoreProvider factory={() => store}>
+          <NativeFormView
+            url="/api/users"
+            ref={ref}
+            fields={[textField().name('name').label('Name').disabled(true).build()]}
+          />
+        </ResourceStoreProvider>
+      </CoreRuntimeProvider>
+    </CoreHttpProvider>,
+  );
+  await act(async () => {
+    ref.current!.save();
+  });
+  await waitFor(() => expect(notify).toHaveBeenCalledTimes(1));
+  expect(notify.mock.calls[0]![0]).not.toContain('Name:');
+});
+
 it('keeps only the latest async field action and clears feedback when its value changes', async () => {
   const completions: (() => void)[] = [];
   const lookup = vi.fn(async (_event, form) => {

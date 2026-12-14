@@ -53,15 +53,7 @@ pnpm example:dev      # run the demo app (build packages first)
 
 ## Releasing
 
-Versions are lockstep across all packages; release notes are GitHub Releases (no changelog files):
-
-```bash
-node scripts/set-version.mjs 0.2.0
-git commit -am "release: v0.2.0"
-git tag v0.2.0 && git push && git push --tags
-```
-
-The [release workflow](.github/workflows/release.yml) validates, publishes every package to npm with provenance, and creates the GitHub Release with auto-generated notes. Requires the `NPM_TOKEN` repository secret.
+Versions are lockstep across all packages and semantic; release notes are GitHub Releases (no changelog files). Nobody tags or bumps `package.json` by hand: when CI passes on `main`, the Conventional Commits since the last tag decide the version (`feat` → minor, `fix`/`perf`/`revert` → patch, `!` or `BREAKING CHANGE:` → major; docs, chore, ci, test, refactor alone release nothing), CI creates the tag `vX.Y.Z` and runs the [release workflow](.github/workflows/release.yml) on it. That workflow sets every package to the tag's version, validates, publishes to npm with provenance (trusted publishing), and creates the GitHub Release with auto-generated notes. To force a version (or a release candidate such as `v3.0.0-rc.1`): Actions → CI → Run workflow on `main` with `version`.
 
 ## Security
 

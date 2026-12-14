@@ -173,6 +173,17 @@ describe('CRUD engine ↔ RestAdapter wiring', () => {
     expect(screen.queryByRole('searchbox')).toBeNull();
   });
 
+  it('says the record range once, in the pager, not again under a page heading', async () => {
+    const { container } = renderPage('/', createRef<FormHandle>(), http, loadSpy, {
+      ...resource,
+      gridAppearance: 'page',
+    });
+
+    await screen.findByText('Laptop');
+    expect(container.querySelector('.nb-datagrid__heading p')).toBeNull();
+    expect(container.querySelector('.nb-datagrid__pager-info')?.textContent).toMatch(/1.2/);
+  });
+
   it('wires configured search and compact density through to the card grid', async () => {
     const { container } = renderPage('/', createRef<FormHandle>(), http, loadSpy, {
       ...resource,

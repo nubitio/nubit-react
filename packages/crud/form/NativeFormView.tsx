@@ -563,19 +563,27 @@ export const NativeFormView = forwardRef<FormHandle, FormViewOptions>((options, 
     () => buildFormLayoutModel(fields, options.formLayout, t('form.groupOther')),
     [fields, options.formLayout, t],
   );
+  /** Whether the form shows this field's control, so an error on it can be marked there. */
+  const isFieldOnForm = useCallback(
+    (name: string) =>
+      fields.some(
+        (field) =>
+          field.name === name &&
+          !field.isIdentity &&
+          field.visibleOnForm !== false &&
+          !field.hidden &&
+          !fieldState[name]?.hidden,
+      ),
+    [fields, fieldState],
+  );
+
   const focusError = useCallback(
     (fieldErrors: Record<string, string>) => {
-      const name = Object.keys(fieldErrors).find((name) =>
-        fields.some(
-          (field) =>
-            field.name === name &&
-            !field.isIdentity &&
-            field.visibleOnForm !== false &&
-            !field.hidden &&
-            !fieldState[name]?.hidden &&
-            !field.disabled &&
-            !fieldState[name]?.disabled,
-        ),
+      const name = Object.keys(fieldErrors).find(
+        (name) =>
+          isFieldOnForm(name) &&
+          !fields.some((field) => field.name === name && field.disabled) &&
+          !fieldState[name]?.disabled,
       );
       if (!name) return false;
       if (formLayoutModel.type === 'tabs') {
@@ -591,11 +599,27 @@ export const NativeFormView = forwardRef<FormHandle, FormViewOptions>((options, 
       setFocusRequest({ name });
       return true;
     },
-    [fields, fieldState, formLayoutModel],
+    [fields, fieldState, formLayoutModel, isFieldOnForm],
   );
 
   const focusErrorRef = useRef(focusError);
   focusErrorRef.current = focusError;
+
+  // A server violation on a field the form does not show (hidden on this operation, or not a
+  // form field at all) has nowhere to be marked; name it in the toast instead of leaving the
+  // person with "some field is invalid" and nothing highlighted.
+  const describeOffFormErrors = useCallback(
+    (fieldErrors: Record<string, string>) =>
+      Object.entries(fieldErrors)
+        .filter(([name]) => !isFieldOnForm(name))
+        .map(([name, message]) => {
+          const label = fields.find((field) => field.name === name)?.label || name;
+          return `${label}: ${message}`;
+        }),
+    [fields, isFieldOnForm],
+  );
+  const describeOffFormErrorsRef = useRef(describeOffFormErrors);
+  describeOffFormErrorsRef.current = describeOffFormErrors;
   const optionFields = useMemo(
     () => [...fields, ...(options.detailFields ?? [])],
     [fields, options.detailFields],
@@ -889,15 +913,12 @@ export const NativeFormView = forwardRef<FormHandle, FormViewOptions>((options, 
         // only description of what went wrong; show it verbatim instead of the generic
         // "some field is invalid" copy, which would otherwise be actively misleading.
         const focused = focusErrorRef.current(mapped.fieldErrors);
-        if (
-          !focused ||
-          mapped.unassigned.length > 0 ||
-          Object.keys(mapped.detailErrors).length > 0
-        ) {
-          notify(
-            mapped.unassigned.length > 0 ? mapped.unassigned.join(' ') : t('form.validationError'),
-            'error',
-          );
+        const messages = [
+          ...mapped.unassigned,
+          ...describeOffFormErrorsRef.current(mapped.fieldErrors),
+        ];
+        if (!focused || messages.length > 0 || Object.keys(mapped.detailErrors).length > 0) {
+          notify(messages.length > 0 ? messages.join(' ') : t('form.validationError'), 'error');
         }
         setErrors((current) => {
           return { ...current, ...mapped.fieldErrors };

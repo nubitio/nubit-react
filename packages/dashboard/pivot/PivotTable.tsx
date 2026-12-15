@@ -33,6 +33,10 @@ export interface PivotTableProps {
   onCellMenu?: (cell: PivotCellInfo, x: number, y: number) => void;
   cellStyle?: PivotCellStyle;
   renderCell?: (cell: PivotCellInfo) => ReactNode;
+  /** Widths set by hand, by column key (see `PivotState.columnWidths`). */
+  widths?: Record<string, number>;
+  /** Makes the columns resizable. `null` hands the width back to the grid. */
+  onResize?: (key: string, width: number | null) => void;
 }
 
 interface Viewport {
@@ -65,8 +69,27 @@ function prefix(widths: number[]): number[] {
   return offsets;
 }
 
-/** Column widths from the text they will hold, sampled so a huge grid stays cheap to measure. */
-function measure(model: PivotModel) {
+const MIN_WIDTH = 56;
+const MAX_WIDTH = 640;
+
+/** Key a hand-set width is stored under for a row header column. */
+function headerKey(model: PivotModel, level: number): string {
+  if (model.options.rowHeaderLayout === 'tree' && level === 0) return 'row:tree';
+  const field = model.options.rowHeaderLayout === 'tree' ? undefined : model.cube.rowFields[level];
+  return field ? `row:${field.id}` : 'row:measures';
+}
+
+/** Every column of a value shares one width, so resizing one resizes them all. */
+function columnKey(model: PivotModel, column: number): string {
+  const measure = model.measures[model.columns.leaves[column]?.measure ?? -1];
+  return measure ? `data:${measure.id}` : 'data';
+}
+
+/**
+ * Column widths: the ones set by hand, and for the rest the text they will hold, sampled so a
+ * huge grid stays cheap to measure.
+ */
+function measure(model: PivotModel, widths: Record<string, number>) {
   const headerLengths = new Array<number>(model.rows.depth).fill(6);
   const rowHeaders = model.rows.headers;
   const step = Math.max(1, Math.floor(rowHeaders.length / 3000));
@@ -81,7 +104,11 @@ function measure(model: PivotModel) {
       model.options.rowHeaderLayout === 'standard'
         ? model.cube.rowFields[level]?.field.width
         : undefined;
-    return declared ?? clamp(Math.round(length * CHARACTER + 30), 110, 340);
+    return (
+      widths[headerKey(model, level)] ??
+      declared ??
+      clamp(Math.round(length * CHARACTER + 30), 110, 340)
+    );
   });
 
   const columnCount = model.columns.leaves.length;
@@ -107,8 +134,74 @@ function measure(model: PivotModel) {
       if (text && text.length > (lengths[column] ?? 0)) lengths[column] = text.length;
     }
   }
-  const columnWidths = lengths.map((length) => clamp(Math.round(length * CHARACTER + 30), 92, 260));
+  const columnWidths = lengths.map(
+    (length, column) =>
+      widths[columnKey(model, column)] ?? clamp(Math.round(length * CHARACTER + 30), 92, 260),
+  );
   return { headerWidths, columnWidths };
+}
+
+interface ResizerProps {
+  label: string;
+  width: number;
+  /** Whether the grip is a tab stop. Columns that share a width need only one. */
+  keyboard: boolean;
+  onDraft: (width: number | null) => void;
+  onCommit: (width: number | null) => void;
+}
+
+/** The grip on a column's right edge: drag it, nudge it with the arrows, double click to reset. */
+function Resizer({ label, width, keyboard, onDraft, onCommit }: ResizerProps) {
+  const drag = useRef<{ x: number; width: number; last: number } | null>(null);
+  return (
+    <span
+      className="nb-pivot__resizer"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={label}
+      aria-valuenow={Math.round(width)}
+      aria-valuemin={MIN_WIDTH}
+      aria-valuemax={MAX_WIDTH}
+      tabIndex={keyboard ? 0 : -1}
+      title={label}
+      onClick={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => {
+        event.stopPropagation();
+        onCommit(null);
+      }}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        drag.current = { x: event.clientX, width, last: width };
+      }}
+      onPointerMove={(event) => {
+        const start = drag.current;
+        if (!start) return;
+        start.last = clamp(start.width + event.clientX - start.x, MIN_WIDTH, MAX_WIDTH);
+        onDraft(start.last);
+      }}
+      onPointerUp={() => {
+        const start = drag.current;
+        drag.current = null;
+        if (!start) return;
+        onDraft(null);
+        if (start.last !== start.width) onCommit(start.last);
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+        onDraft(null);
+      }}
+      onKeyDown={(event) => {
+        const step = event.key === 'ArrowRight' ? 16 : event.key === 'ArrowLeft' ? -16 : 0;
+        if (step === 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onCommit(clamp(width + step, MIN_WIDTH, MAX_WIDTH));
+      }}
+    />
+  );
 }
 
 const pathText = (header: AxisHeaderCell, grandTotal: string) =>
@@ -133,6 +226,8 @@ export function PivotTable({
   onCellMenu,
   cellStyle,
   renderCell,
+  widths,
+  onResize,
 }: PivotTableProps) {
   const id = useId();
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -140,7 +235,22 @@ export function PivotTable({
   const [viewport, setViewport] = useState<Viewport>({ top: 0, left: 0, width: 1280, height: 640 });
   const [active, setActive] = useState<{ row: number; column: number } | null>(null);
 
-  const { headerWidths, columnWidths } = useMemo(() => measure(model), [model]);
+  // The width under the pointer while a column is being dragged; stored only on release.
+  const [draft, setDraft] = useState<{ key: string; width: number } | null>(null);
+  const { headerWidths, columnWidths } = useMemo(
+    () => measure(model, draft ? { ...widths, [draft.key]: draft.width } : (widths ?? {})),
+    [model, widths, draft],
+  );
+  const resizer = (key: string, name: string, width: number, keyboard = true) =>
+    onResize ? (
+      <Resizer
+        label={strings.resizeColumn(name)}
+        width={width}
+        keyboard={keyboard}
+        onDraft={(next) => setDraft(next === null ? null : { key, width: next })}
+        onCommit={(next) => onResize(key, next)}
+      />
+    ) : null;
   const headerOffsets = useMemo(() => prefix(headerWidths), [headerWidths]);
   const columnOffsets = useMemo(() => prefix(columnWidths), [columnWidths]);
   const headerWidth = headerOffsets[headerOffsets.length - 1] ?? 0;
@@ -206,6 +316,16 @@ export function PivotTable({
   const rowHeaders = model.rows.headers.filter(
     (header) => header.start < lastRow && header.start + header.span > firstRow,
   );
+
+  // Columns of one value share a width: one tab stop per value is enough to resize by keyboard.
+  const keyboardResizers = new Set([
+    ...new Map(
+      columnHeaders
+        .filter((cell) => cell.span === 1)
+        .reverse()
+        .map((cell) => [columnKey(model, cell.start), cell.key]),
+    ).values(),
+  ]);
 
   const reveal = (row: number, column: number) => {
     const node = scrollRef.current;
@@ -304,6 +424,9 @@ export function PivotTable({
         key={cell.key}
         role={axis === 'row' ? 'rowheader' : 'columnheader'}
         aria-colindex={axis === 'column' ? headerWidths.length + cell.start + 1 : cell.level + 1}
+        // The grip inside a column header has a label of its own, which must not leak into the
+        // header's name.
+        aria-label={axis === 'column' && cell.span === 1 && onResize ? cell.text : undefined}
         aria-colspan={axis === 'column' ? cell.span : cell.depthSpan}
         aria-rowspan={axis === 'column' ? cell.depthSpan : cell.span}
         className={`nb-pivot__header nb-pivot__header--${axis}${total ? ' is-total' : ''}${
@@ -336,6 +459,14 @@ export function PivotTable({
             {content}
           </span>
         )}
+        {axis === 'column' && cell.span === 1
+          ? resizer(
+              columnKey(model, cell.start),
+              cell.text,
+              columnWidths[cell.start] ?? 0,
+              keyboardResizers.has(cell.key),
+            )
+          : null}
       </div>
     );
   };
@@ -416,8 +547,16 @@ export function PivotTable({
   // One caption per row-field column; the tree layout has a single column for all of them.
   const cornerLabels =
     model.options.rowHeaderLayout === 'tree' || cornerCaptions.length > headerWidths.length
-      ? [{ text: cornerCaptions.join(' / '), left: 0, width: headerOffsets[1] ?? headerWidth }]
+      ? [
+          {
+            key: headerKey(model, 0),
+            text: cornerCaptions.join(' / '),
+            left: 0,
+            width: headerOffsets[1] ?? headerWidth,
+          },
+        ]
       : cornerCaptions.map((text, index) => ({
+          key: headerKey(model, index),
           text,
           left: headerOffsets[index] ?? 0,
           width: headerWidths[index] ?? 0,
@@ -459,15 +598,22 @@ export function PivotTable({
         }}
       >
         <div className="nb-pivot__column-strip" role="rowgroup" style={{ height: headerHeight }}>
-          <div className="nb-pivot__corner" style={{ width: headerWidth, height: headerHeight }}>
+          <div
+            className="nb-pivot__corner"
+            role="row"
+            style={{ width: headerWidth, height: headerHeight }}
+          >
             {cornerLabels.map((corner, index) => (
               <span
                 key={index}
+                role="columnheader"
+                aria-label={corner.text || strings.areas.row}
                 className="nb-pivot__corner-label"
                 style={{ left: corner.left, width: corner.width }}
                 title={corner.text}
               >
                 <span className="nb-pivot__text">{corner.text}</span>
+                {resizer(corner.key, corner.text || strings.areas.row, corner.width)}
               </span>
             ))}
           </div>

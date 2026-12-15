@@ -36,8 +36,25 @@ export interface PivotCube {
   findColumn: (path: readonly PivotValue[]) => HeaderNode | null;
 }
 
-export interface CubeInput {
+/**
+ * Group records of one request. A lazy source answers in blocks: the children of one row header
+ * crossed with the children of one column header. A block is exact for the cells at or below its
+ * two headers and says nothing about the ones above, which other blocks own.
+ */
+export interface CubeBlock {
+  /** Level of the row header the block hangs from: 0 for the whole axis. */
+  rowDepth: number;
+  columnDepth: number;
+  /** How many of each record's keys are row keys. Defaults to every row field. */
+  rowKeys?: number;
   records: GroupRecord[];
+}
+
+export interface CubeInput {
+  /** Everything at once: the finest groups. */
+  records?: GroupRecord[];
+  /** Or the blocks loaded so far, coarser ones first. */
+  blocks?: CubeBlock[];
   rowFields: ResolvedField[];
   columnFields: ResolvedField[];
   /** Every field of the data area, calculated ones included, in display order. */
@@ -157,7 +174,10 @@ function previousNode(node: HeaderNode, cross: boolean): HeaderNode | null {
  * (row prefix × column prefix) cells it belongs to.
  */
 export function buildCube(input: CubeInput): PivotCube {
-  const { records, rowFields, columnFields, measures, emptyText } = input;
+  const { rowFields, columnFields, measures, emptyText } = input;
+  const blocks: CubeBlock[] = input.blocks ?? [
+    { rowDepth: 0, columnDepth: 0, records: input.records ?? [] },
+  ];
   const rows = new Axis(rowFields, emptyText, 0);
   const columns = new Axis(columnFields, emptyText, rows.lastId);
   // Calculated measures hold no aggregate: they read the stored ones, shown or not.
@@ -172,23 +192,33 @@ export function buildCube(input: CubeInput): PivotCube {
   const cellKey = (row: HeaderNode, column: HeaderNode) => `${row.id}|${column.id}`;
   const rowCount = rowFields.length;
 
-  for (const record of records) {
-    const rowChain = rows.chain(record.keys.slice(0, rowCount));
-    const columnChain = columns.chain(record.keys.slice(rowCount, rowCount + columnFields.length));
-    for (const row of rowChain) {
-      for (const column of columnChain) {
-        const key = cellKey(row, column);
-        let cell = cells.get(key);
-        if (!cell) {
-          cell = stored.map(emptyAccumulator);
-          cells.set(key, cell);
-        }
-        for (let index = 0; index < stored.length; index += 1) {
-          const source = record.accumulators[index];
-          if (source) mergeAccumulator(cell[index]!, source, customs[index]);
+  for (const block of blocks) {
+    // A block's records are as deep as its request went, not always as deep as the axis.
+    // Each block adds up by itself and then replaces what was known for its cells: two blocks
+    // that cover the same cell hold the same number, and adding them would double it.
+    const own = new Map<string, Accumulator[]>();
+    for (const record of block.records) {
+      const rowKeys = block.rowKeys ?? rowCount;
+      const rowChain = rows.chain(record.keys.slice(0, rowKeys));
+      const columnChain = columns.chain(record.keys.slice(rowKeys, rowKeys + columnFields.length));
+      for (const row of rowChain) {
+        if (row.level < block.rowDepth) continue;
+        for (const column of columnChain) {
+          if (column.level < block.columnDepth) continue;
+          const key = cellKey(row, column);
+          let cell = own.get(key);
+          if (!cell) {
+            cell = stored.map(emptyAccumulator);
+            own.set(key, cell);
+          }
+          for (let index = 0; index < stored.length; index += 1) {
+            const source = record.accumulators[index];
+            if (source) mergeAccumulator(cell[index]!, source, customs[index]);
+          }
         }
       }
     }
+    for (const [key, cell] of own) cells.set(key, cell);
   }
 
   const baseCache = new Map<string, number | null>();

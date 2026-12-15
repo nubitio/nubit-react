@@ -49,4 +49,5 @@ export type {
   PivotState,
   PivotSummaryType,
   PivotValue,
+  PivotView,
 } from './types';

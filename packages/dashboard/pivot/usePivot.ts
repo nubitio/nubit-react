@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { accumulatorFromRemote } from './engine/accumulator';
-import { buildCube } from './engine/cube';
+import { buildCube, type CubeBlock, type HeaderNode, type PivotCube } from './engine/cube';
+import { expandableNodes } from './engine/layout';
 import { compareValues, groupText } from './engine/grouping';
 import { drillLocal, fieldLookup, loadLocal, type GroupRecord } from './engine/local';
 import {
   buildModel,
   DEFAULT_LAYOUT_OPTIONS,
+  isNodeExpanded,
   type PivotLayoutOptions,
   type PivotModel,
 } from './engine/model';
@@ -18,6 +20,7 @@ import {
   measureSpec,
   readStoredState,
   resolveFields,
+  setExpansion,
   storedMeasures,
   writeStoredState,
   type ResolvedField,
@@ -63,6 +66,13 @@ export interface PivotController<Row = PivotRow> {
   loading: boolean;
   error: unknown;
   reload: () => void;
+  /** Every header is known. `false` while a lazy source has only loaded the open levels. */
+  complete: boolean;
+  /**
+   * Opens or closes every header of the given axes (of one level, when given). With a lazy source
+   * this loads everything first.
+   */
+  expandAll: (axes: Array<'row' | 'column'>, expanded: boolean, level?: number) => void;
   strings: PivotStrings;
   /** Distinct values of a field, ignoring the field's own filter. */
   filterOptions: (fieldId: string) => Promise<PivotFilterOption[]>;
@@ -71,10 +81,19 @@ export interface PivotController<Row = PivotRow> {
 }
 
 interface RemoteResult {
+  /** `attempt|query` the blocks were loaded for. */
   key: string;
-  records: GroupRecord[] | null;
+  blocks: Record<string, CubeBlock>;
+  /** The finest groups are in: nothing else to ask for. */
+  full: boolean;
   error: unknown;
 }
+
+const NOTHING_LOADED: RemoteResult = { key: '', blocks: {}, full: false, error: null };
+const ROOT_BLOCK = '[]|[]';
+const FULL_BLOCK = 'full';
+/** Blocks a lazy source is asked for at once before the grid asks for everything instead. */
+const MAX_LAZY_REQUESTS = 24;
 
 const toRecords = (groups: PivotGroupRecord[], query: PivotQuery): GroupRecord[] =>
   groups.map((group) => ({
@@ -96,12 +115,16 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
   // Two changes made in the same event (expand the rows, then the columns) must add up: the second
   // starts from the result of the first, not from the state of the last render.
   const pending = useRef<PivotState | null>(null);
+  const latestState = useRef(state);
   useEffect(() => {
     pending.current = null;
+    latestState.current = state;
   });
   const update = useCallback(
     (change: (current: PivotState) => PivotState) => {
-      const current = pending.current ?? state;
+      // Read at call time: a change made when an answer arrives must not undo what the user did
+      // while it was on its way.
+      const current = pending.current ?? latestState.current;
       const next = change(current);
       if (next === current) return;
       pending.current = next;
@@ -111,7 +134,7 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
       }
       onStateChange?.(next);
     },
-    [state, controlled, stateKey, onStateChange],
+    [controlled, stateKey, onStateChange],
   );
   const reset = useCallback(
     () => update(() => defaultState ?? EMPTY_PIVOT_STATE),
@@ -140,43 +163,110 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
     [local, query, fields],
   );
 
+  const lazy = remote?.lazy === true;
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<RemoteResult>({ key: '', records: null, error: null });
+  const [result, setResult] = useState<RemoteResult>(NOTHING_LOADED);
   const remoteKey = `${attempt}|${queryKey}`;
+  const requested = useRef(new Set<string>());
+  // Answers to a query the user has already moved on from are dropped.
+  const latestKey = useRef(remoteKey);
   useEffect(() => {
-    if (!remote) return undefined;
-    const abort = new AbortController();
-    remote.load(query, abort.signal).then(
-      (groups) => {
-        if (!abort.signal.aborted) {
-          setResult({ key: remoteKey, records: toRecords(groups, query), error: null });
-        }
-      },
-      (error: unknown) => {
-        if (!abort.signal.aborted) setResult({ key: remoteKey, records: null, error });
-      },
-    );
-    return () => abort.abort();
-  }, [remote, query, remoteKey]);
+    latestKey.current = remoteKey;
+  }, [remoteKey]);
 
-  const records = local ? localRecords : result.records;
-  const loading = remote !== null && result.key !== remoteKey;
-  const error = remote !== null && result.key === remoteKey ? result.error : null;
+  const rowFields = useMemo(() => areaFields(resolved, 'row'), [resolved]);
+  const columnFields = useMemo(() => areaFields(resolved, 'column'), [resolved]);
+  const rowIds = rowFields.map((field) => field.id).join('|');
+  const columnIds = columnFields.map((field) => field.id).join('|');
 
-  const rowIds = areaFields(resolved, 'row')
-    .map((field) => field.id)
-    .join('|');
-  const columnIds = areaFields(resolved, 'column')
-    .map((field) => field.id)
-    .join('|');
+  /** Asks the source for one block and files the answer under the current query. */
+  const request = useCallback(
+    (id: string, rowPath: PivotValue[], columnPath: PivotValue[], everything: boolean) => {
+      if (!remote) return;
+      const ticket = `${remoteKey}#${id}`;
+      if (requested.current.has(ticket)) return;
+      requested.current.add(ticket);
+      const rowKeys = everything
+        ? rowFields.length
+        : Math.min(rowPath.length + 1, rowFields.length);
+      const columnKeys = everything
+        ? columnFields.length
+        : Math.min(columnPath.length + 1, columnFields.length);
+      const blockQuery: PivotQuery = everything
+        ? query
+        : {
+            ...query,
+            groupBy: [
+              ...rowFields.slice(0, rowKeys).map(groupSpec),
+              ...columnFields.slice(0, columnKeys).map(groupSpec),
+            ],
+            conditions: [
+              ...rowPath.map((value, index) => ({ ...groupSpec(rowFields[index]!), value })),
+              ...columnPath.map((value, index) => ({
+                ...groupSpec(columnFields[index]!),
+                value,
+              })),
+            ],
+          };
+      remote.load(blockQuery).then(
+        (groups) => {
+          const block: CubeBlock = {
+            rowDepth: everything ? 0 : rowPath.length,
+            columnDepth: everything ? 0 : columnPath.length,
+            rowKeys,
+            records: toRecords(groups, query),
+          };
+          if (latestKey.current !== remoteKey) return;
+          setResult((current) => {
+            const base =
+              current.key === remoteKey ? current : { ...NOTHING_LOADED, key: remoteKey };
+            // Once everything is in, the partial blocks have nothing to add.
+            return everything
+              ? { key: remoteKey, blocks: { [id]: block }, full: true, error: null }
+              : base.full
+                ? base
+                : { ...base, blocks: { ...base.blocks, [id]: block } };
+          });
+        },
+        (error: unknown) => {
+          requested.current.delete(ticket);
+          if (latestKey.current !== remoteKey) return;
+          setResult((current) => ({
+            ...(current.key === remoteKey ? current : NOTHING_LOADED),
+            key: remoteKey,
+            error,
+          }));
+        },
+      );
+    },
+    [remote, remoteKey, query, rowFields, columnFields],
+  );
+
+  useEffect(() => {
+    if (!remote) return;
+    if (lazy) request(ROOT_BLOCK, [], [], false);
+    else request(FULL_BLOCK, [], [], true);
+    // `request` changes with the fields on every expansion; the first load only follows the query.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [remote, lazy, remoteKey]);
+
   const loadedFor = local ? queryKey : result.key.slice(result.key.indexOf('|') + 1);
+  const blocks = useMemo<CubeBlock[] | null>(() => {
+    if (local)
+      return localRecords ? [{ rowDepth: 0, columnDepth: 0, records: localRecords }] : null;
+    const loaded = Object.values(result.blocks);
+    if (loaded.length === 0) return null;
+    // Coarser blocks first, so the header tree grows from the top.
+    return loaded.sort((a, b) => a.rowDepth + a.columnDepth - (b.rowDepth + b.columnDepth));
+  }, [local, localRecords, result.blocks]);
+
   const order = sortKey(resolved);
   const cube = useMemo(() => {
-    if (!records) return null;
+    if (!blocks) return null;
     // Remote records belong to the query they were loaded for: never read them with other fields.
     if (loadedFor !== queryKey) return null;
     return buildCube({
-      records,
+      blocks,
       rowFields: areaFields(resolved, 'row'),
       columnFields: areaFields(resolved, 'column'),
       measures: areaFields(resolved, 'data'),
@@ -185,7 +275,97 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
     });
     // Rebuilt when the data or anything that orders or computes it changes, not on expansion.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [records, loadedFor, queryKey, rowIds, columnIds, strings.emptyValue, order, fields]);
+  }, [blocks, loadedFor, queryKey, rowIds, columnIds, strings.emptyValue, order, fields]);
+
+  // A lazy source owes one block per open row header crossed with each open column header.
+  const missing = useMemo(() => {
+    // After a failure nothing is asked again until the user retries.
+    if (!lazy || !cube || result.full || result.error || result.key !== remoteKey) return [];
+    const open = (
+      root: HeaderNode,
+      axisFields: ResolvedField[],
+      overrides: Record<string, boolean>,
+    ) => {
+      const parents = [root];
+      const visit = (node: HeaderNode) => {
+        for (const child of node.children) {
+          if (child.level < axisFields.length && isNodeExpanded(child, axisFields, overrides)) {
+            parents.push(child);
+            visit(child);
+          }
+        }
+      };
+      visit(root);
+      return parents;
+    };
+    const rowParents = open(cube.rowRoot, cube.rowFields, state.rowExpansion);
+    const columnParents = open(cube.columnRoot, cube.columnFields, state.columnExpansion);
+    const owed: Array<{ id: string; rowPath: PivotValue[]; columnPath: PivotValue[] }> = [];
+    for (const row of rowParents) {
+      for (const column of columnParents) {
+        const id = `${row.key}|${column.key}`;
+        if (!result.blocks[id]) owed.push({ id, rowPath: row.path, columnPath: column.path });
+      }
+    }
+    return owed;
+  }, [lazy, cube, result, remoteKey, state.rowExpansion, state.columnExpansion]);
+
+  useEffect(() => {
+    if (missing.length === 0) return;
+    // Past a point, one request for everything is kinder to the server than dozens of small ones.
+    if (missing.length > MAX_LAZY_REQUESTS) request(FULL_BLOCK, [], [], true);
+    else for (const block of missing) request(block.id, block.rowPath, block.columnPath, false);
+  }, [missing, request]);
+
+  const expandAll = useCallback(
+    (axes: Array<'row' | 'column'>, expanded: boolean, level?: number) => {
+      if (!cube) return;
+      const apply = (target: PivotCube) =>
+        update((current) =>
+          axes.reduce((next, axis) => {
+            const entries: Record<string, boolean> = {};
+            const root = axis === 'row' ? target.rowRoot : target.columnRoot;
+            for (const node of expandableNodes(root, level)) entries[node.key] = expanded;
+            return setExpansion(next, axis, entries);
+          }, current),
+        );
+      if (!expanded || !lazy || !remote || result.full) {
+        apply(cube);
+        return;
+      }
+      // A lazy source has not told us which headers exist below the open ones: opening all of
+      // them takes everything.
+      remote.load(query).then(
+        (groups) => {
+          if (latestKey.current !== remoteKey) return;
+          const records = toRecords(groups, query);
+          setResult({
+            key: remoteKey,
+            blocks: { [FULL_BLOCK]: { rowDepth: 0, columnDepth: 0, records } },
+            full: true,
+            error: null,
+          });
+          apply(
+            buildCube({
+              records,
+              rowFields,
+              columnFields,
+              measures: [],
+              emptyText: strings.emptyValue,
+            }),
+          );
+        },
+        (error: unknown) => {
+          if (latestKey.current !== remoteKey) return;
+          setResult((current) => ({ ...current, error }));
+        },
+      );
+    },
+    [cube, lazy, remote, result.full, query, remoteKey, rowFields, columnFields, strings, update],
+  );
+
+  const loading = remote !== null && (result.key !== remoteKey || missing.length > 0);
+  const error = remote !== null && result.key === remoteKey ? result.error : null;
 
   const layout = useMemo<PivotLayoutOptions>(
     () => ({
@@ -210,8 +390,8 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
   );
 
   const fresh = useMemo(
-    () => (cube ? buildModel(cube, state, layout, strings) : null),
-    [cube, state, layout, strings],
+    () => (cube ? buildModel(cube, state, layout, strings, lazy) : null),
+    [cube, state, layout, strings, lazy],
   );
   // While a remote query is on its way the last table stays on screen (the view dims it) instead
   // of blinking empty on every field move.
@@ -281,6 +461,8 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
     loading,
     error,
     reload: useCallback(() => setAttempt((current) => current + 1), []),
+    expandAll,
+    complete: !lazy || result.full,
     strings,
     filterOptions,
     drillDown: canDrill ? drill : null,

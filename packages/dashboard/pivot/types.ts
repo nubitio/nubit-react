@@ -144,6 +144,19 @@ export interface PivotState {
   /** Expansion overrides by header path key (see `pathKey`). */
   rowExpansion: Record<string, boolean>;
   columnExpansion: Record<string, boolean>;
+  /**
+   * Widths in px the user set by hand: `row:<field id>` for a row header column (`row:tree` in
+   * the tree layout, `row:measures` for the value captions), `data:<measure id>` for every column
+   * of a value (`data` when the values run down the rows).
+   */
+  columnWidths?: Record<string, number>;
+}
+
+/** A named layout the user saved to come back to. */
+export interface PivotView {
+  id: string;
+  name: string;
+  state: PivotState;
 }
 
 // ── data source ──────────────────────────────────────────────────────────────
@@ -171,6 +184,11 @@ export interface PivotQuery {
   groupBy: PivotGroupSpec[];
   measures: PivotMeasureSpec[];
   filters: PivotFilterSpec[];
+  /**
+   * Only sent to a `lazy` source: equality conditions that pin the headers whose children are
+   * being asked for (`WHERE region = 'North'`).
+   */
+  conditions?: Array<PivotGroupSpec & { value: PivotValue }>;
 }
 
 /** One group: a key per `groupBy` entry and a value per measure, both in query order. */
@@ -193,6 +211,12 @@ export interface PivotDrillQuery {
  */
 export interface PivotDataSource<Row = PivotRow> {
   load: (query: PivotQuery, signal?: AbortSignal) => Promise<PivotGroupRecord[]>;
+  /**
+   * Load level by level: the grid first asks for the top level only, and for the children of a
+   * header when it is expanded (`query.conditions` names the header). Worth it when a field has
+   * thousands of values; the source must honour `conditions`.
+   */
+  lazy?: boolean;
   /** The fact rows behind one cell. Without it the grid offers no drill-down. */
   drillDown?: (query: PivotDrillQuery, signal?: AbortSignal) => Promise<Row[]>;
 }

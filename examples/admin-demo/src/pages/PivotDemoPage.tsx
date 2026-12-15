@@ -150,7 +150,7 @@ const FIELDS: PivotField<Sale>[] = [
  * A stand-in for a server: it answers the grid's query with one group per combination of the
  * fields in use, the way a `GROUP BY` endpoint would, after a short delay.
  */
-function fakeRemote(rows: Sale[]): PivotDataSource<Sale> {
+function fakeRemote(rows: Sale[], lazy = false): PivotDataSource<Sale> {
   const part = (row: Sale, spec: { dataField?: string; groupInterval?: unknown }) => {
     const raw = spec.dataField ? row[spec.dataField] : null;
     if (spec.groupInterval === 'year') return Number(String(raw).slice(0, 4));
@@ -164,11 +164,16 @@ function fakeRemote(rows: Sale[]): PivotDataSource<Sale> {
       (filter) => filter.values.includes(part(row, filter)) === (filter.type === 'include'),
     );
   return {
+    lazy,
     load: (query) =>
       new Promise((resolve) => {
         const groups = new Map<string, PivotGroupRecord & { sums: number[]; counts: number[] }>();
         for (const row of rows) {
           if (!passes(row, query.filters)) continue;
+          // A lazy grid asks for the children of one header: `WHERE region = 'Lima'`.
+          if (query.conditions?.some((condition) => part(row, condition) !== condition.value)) {
+            continue;
+          }
           const keys = query.groupBy.map((spec) => part(row, spec));
           const key = JSON.stringify(keys);
           let group = groups.get(key);
@@ -207,11 +212,12 @@ function fakeRemote(rows: Sale[]): PivotDataSource<Sale> {
   };
 }
 
-type Mode = 'local' | 'remote' | 'tree' | 'big';
+type Mode = 'local' | 'remote' | 'lazy' | 'tree' | 'big';
 
 const MODES: Array<[Mode, string]> = [
   ['local', 'Local data'],
   ['remote', 'Remote source'],
+  ['lazy', 'Remote, level by level'],
   ['tree', 'Tree rows + values on rows'],
   ['big', '200,000 rows'],
 ];
@@ -219,7 +225,7 @@ const MODES: Array<[Mode, string]> = [
 export function PivotDemoPage() {
   const [mode, setMode] = useState<Mode>('local');
   const sales = useMemo(() => makeSales(mode === 'big' ? 200000 : 6000), [mode]);
-  const remote = useMemo(() => fakeRemote(sales), [sales]);
+  const remote = useMemo(() => fakeRemote(sales, mode === 'lazy'), [sales, mode]);
   const bigFields = useMemo<PivotField<Sale>[]>(
     () =>
       FIELDS.map((field) =>
@@ -258,7 +264,7 @@ export function PivotDemoPage() {
         key={mode}
         title="Ventas"
         fields={mode === 'big' ? bigFields : FIELDS}
-        dataSource={mode === 'remote' ? remote : sales}
+        dataSource={mode === 'remote' || mode === 'lazy' ? remote : sales}
         strings={ES_PIVOT_STRINGS}
         stateKey={mode === 'local' ? 'admin-demo.pivot' : undefined}
         rowHeaderLayout={mode === 'tree' ? 'tree' : 'standard'}

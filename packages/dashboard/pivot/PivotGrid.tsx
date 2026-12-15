@@ -16,13 +16,24 @@ import {
 import { PivotHeaderFilter } from './PivotHeaderFilter';
 import { PivotMenu, type PivotMenuItem } from './PivotMenu';
 import { PivotTable } from './PivotTable';
-import { areaFields, setExpansion, setFilter, setSortBySummary, type ResolvedField } from './state';
+import { PivotViews } from './PivotViews';
+import {
+  areaFields,
+  readStoredViews,
+  setColumnWidth,
+  setExpansion,
+  setFilter,
+  setSortBySummary,
+  writeStoredViews,
+  type ResolvedField,
+} from './state';
 import type {
   PivotCellInfo,
   PivotCellStyle,
   PivotDrillDownColumn,
   PivotRow,
   PivotValue,
+  PivotView,
 } from './types';
 import { usePivot, type UsePivotOptions } from './usePivot';
 import './PivotGrid.scss';
@@ -53,6 +64,17 @@ export interface PivotGridProps<Row = PivotRow> extends UsePivotOptions<Row> {
   allowExpandAll?: boolean;
   allowExport?: boolean;
   allowReset?: boolean;
+  /** Lets the user drag the edge of a column to resize it. The widths are part of the state. */
+  allowColumnResizing?: boolean;
+  /**
+   * Named layouts the user can save and reopen. On by default when there is a `stateKey` (kept
+   * next to it in localStorage) or when `views` / `onViewsChange` are given.
+   */
+  allowViews?: boolean;
+  /** Controlled list of views, to keep them on the server. */
+  views?: PivotView[];
+  defaultViews?: PivotView[];
+  onViewsChange?: (views: PivotView[]) => void;
   /** A chart of the visible rows and columns. Needs `recharts` installed. */
   chart?: boolean | PivotChartOptions;
   /** The rows behind a cell on double click. On by default when the source can return them. */
@@ -96,6 +118,7 @@ export function PivotGrid<Row = PivotRow>(props: PivotGridProps<Row>) {
     allowExpandAll = true,
     allowExport = true,
     allowReset = true,
+    allowColumnResizing = true,
     chart = false,
     drillDown = true,
     exportFileName,
@@ -115,6 +138,24 @@ export function PivotGrid<Row = PivotRow>(props: PivotGridProps<Row>) {
   const [drillCell, setDrillCell] = useState<PivotCellInfo | null>(null);
   const [chartVisible, setChartVisible] = useState(chartOptions.defaultVisible ?? false);
   const [dragId, setDragId] = useState<string | null>(null);
+
+  const viewsKey = props.stateKey ? `${props.stateKey}:views` : null;
+  const [ownViews, setOwnViews] = useState<PivotView[]>(() => {
+    const stored = viewsKey ? readStoredViews(viewsKey) : [];
+    return stored.length > 0 ? stored : (props.defaultViews ?? []);
+  });
+  const [viewsOpen, setViewsOpen] = useState(false);
+  const views = props.views ?? ownViews;
+  const allowViews =
+    props.allowViews ??
+    (viewsKey !== null || props.views !== undefined || props.onViewsChange !== undefined);
+  const changeViews = (next: PivotView[]) => {
+    if (props.views === undefined) {
+      setOwnViews(next);
+      if (viewsKey) writeStoredViews(viewsKey, next);
+    }
+    props.onViewsChange?.(next);
+  };
 
   const drag = useMemo<PivotDrag>(() => ({ id: dragId, set: setDragId }), [dragId]);
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -141,13 +182,8 @@ export function PivotGrid<Row = PivotRow>(props: PivotGridProps<Row>) {
   const toggle = (axis: 'row' | 'column', header: AxisHeaderCell) =>
     update((state) => setExpansion(state, axis, { [header.node.key]: !header.expanded }));
 
-  const expandLevel = (axis: 'row' | 'column', level: number | undefined, expanded: boolean) => {
-    if (!model) return;
-    const root = axis === 'row' ? model.cube.rowRoot : model.cube.columnRoot;
-    const entries: Record<string, boolean> = {};
-    for (const node of expandableNodes(root, level)) entries[node.key] = expanded;
-    update((state) => setExpansion(state, axis, entries));
-  };
+  const expandLevel = (axis: 'row' | 'column', level: number | undefined, expanded: boolean) =>
+    controller.expandAll([axis], expanded, level);
 
   const headerMenu = (axis: 'row' | 'column', header: AxisHeaderCell, x: number, y: number) => {
     if (!model) return;
@@ -266,6 +302,7 @@ export function PivotGrid<Row = PivotRow>(props: PivotGridProps<Row>) {
     model !== null && (rowFields.length > 1 || columnFields.length > 1) && allowExpandAll;
   const allExpanded =
     anyExpandable &&
+    controller.complete &&
     model !== null &&
     expandableNodes(model.cube.rowRoot).every((node) =>
       isNodeExpanded(node, rowFields, controller.state.rowExpansion),
@@ -291,10 +328,7 @@ export function PivotGrid<Row = PivotRow>(props: PivotGridProps<Row>) {
               icon={
                 allExpanded ? 'ph ph-arrows-in-line-vertical' : 'ph ph-arrows-out-line-vertical'
               }
-              onClick={() => {
-                expandLevel('row', undefined, !allExpanded);
-                expandLevel('column', undefined, !allExpanded);
-              }}
+              onClick={() => controller.expandAll(['row', 'column'], !allExpanded)}
             >
               {allExpanded ? strings.collapseAll : strings.expandAll}
             </Button>
@@ -308,6 +342,16 @@ export function PivotGrid<Row = PivotRow>(props: PivotGridProps<Row>) {
               onClick={() => setChartVisible((visible) => !visible)}
             >
               {chartVisible ? strings.hideChart : strings.showChart}
+            </Button>
+          ) : null}
+          {allowViews ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              icon="ph ph-bookmark-simple"
+              onClick={() => setViewsOpen(true)}
+            >
+              {strings.views}
             </Button>
           ) : null}
           {allowFieldChooser ? (
@@ -405,6 +449,12 @@ export function PivotGrid<Row = PivotRow>(props: PivotGridProps<Row>) {
               onCellMenu={canDrill ? cellMenu : undefined}
               cellStyle={cellStyle}
               renderCell={renderCell}
+              widths={controller.state.columnWidths}
+              onResize={
+                allowColumnResizing
+                  ? (key, width) => update((state) => setColumnWidth(state, key, width))
+                  : undefined
+              }
             />
             {measures.length === 0 ? <p className="nb-pivot__note">{strings.noMeasures}</p> : null}
           </>
@@ -439,6 +489,16 @@ export function PivotGrid<Row = PivotRow>(props: PivotGridProps<Row>) {
           actions={actions}
           flags={flags}
           onClose={() => setChooserOpen(false)}
+        />
+      ) : null}
+      {viewsOpen ? (
+        <PivotViews
+          views={views}
+          state={controller.state}
+          strings={strings}
+          onChange={changeViews}
+          onApply={(view) => update(() => view.state)}
+          onClose={() => setViewsOpen(false)}
         />
       ) : null}
       {drillCell && controller.drillDown ? (

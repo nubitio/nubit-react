@@ -87,3 +87,5 @@ export type {
   WidgetQueryResult,
   WidgetViewProps,
 } from './dashboard';
+
+export * from './pivot';

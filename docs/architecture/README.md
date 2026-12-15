@@ -15,6 +15,7 @@ Symfony/API Platform contract.
 | [Breakpoints](./breakpoints.md)                              | "Where do I put a breakpoint to debug X?"                  |
 | [Migration v1](./migration-v1.md)                            | "What changed in v0.6 / what breaks in v1.0?"              |
 | [Privacy, analytics and flags](./privacy-analytics-flags.md) | "How do browser telemetry and rollout controls stay safe?" |
+| [Pivot grid](./pivot-grid.md)                                | "How do I build an analysis screen or a pivot endpoint?"   |
 
 ## Golden path (simple CRUD)
 

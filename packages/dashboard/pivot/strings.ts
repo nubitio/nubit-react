@@ -1,0 +1,232 @@
+import type { PivotArea, PivotDisplayMode, PivotSummaryType } from './types';
+
+/** Every text the pivot grid shows. English by default; `ES_PIVOT_STRINGS` ships with it. */
+export interface PivotStrings {
+  grandTotal: string;
+  total: (header: string) => string;
+  emptyValue: string;
+  noData: string;
+  noMeasures: string;
+  loading: string;
+  loadError: string;
+  retry: string;
+  areas: Record<PivotArea, string>;
+  areaHints: Record<PivotArea, string>;
+  fieldChooser: string;
+  allFields: string;
+  searchFields: string;
+  otherFields: string;
+  addTo: (area: string) => string;
+  removeField: string;
+  moveTo: (area: string) => string;
+  moveUp: string;
+  moveDown: string;
+  fieldOptions: (field: string) => string;
+  sortAscending: string;
+  sortDescending: string;
+  sortedAscending: (field: string) => string;
+  sortedDescending: (field: string) => string;
+  filter: (field: string) => string;
+  filterActive: string;
+  searchValues: string;
+  selectAll: string;
+  noValues: string;
+  apply: string;
+  cancel: string;
+  clearFilter: string;
+  close: string;
+  expand: (header: string) => string;
+  collapse: (header: string) => string;
+  expandAll: string;
+  collapseAll: string;
+  sortByThisColumn: (field: string) => string;
+  sortByThisRow: (field: string) => string;
+  removeSummarySort: string;
+  showDetails: string;
+  summary: string;
+  showAs: string;
+  runningTotal: string;
+  runningTotalOff: string;
+  runningTotalRow: string;
+  runningTotalColumn: string;
+  summaryTypes: Record<PivotSummaryType, string>;
+  displayModes: Record<PivotDisplayMode, string>;
+  exportExcel: string;
+  exportCsv: string;
+  export: string;
+  showChart: string;
+  hideChart: string;
+  reset: string;
+  details: string;
+  detailsCount: (shown: number, total: number) => string;
+  chartTooManySeries: (shown: number, total: number) => string;
+  rows: string;
+}
+
+export const EN_PIVOT_STRINGS: PivotStrings = {
+  grandTotal: 'Grand total',
+  total: (header) => `${header} total`,
+  emptyValue: '(empty)',
+  noData: 'No data for these fields and filters',
+  noMeasures: 'Add a field to Values to see numbers',
+  loading: 'Loading…',
+  loadError: 'The data could not be loaded',
+  retry: 'Retry',
+  areas: { row: 'Rows', column: 'Columns', data: 'Values', filter: 'Filters' },
+  areaHints: {
+    row: 'Drop a field here to group rows',
+    column: 'Drop a field here to group columns',
+    data: 'Drop a field here to add it up',
+    filter: 'Drop a field here to filter by it',
+  },
+  fieldChooser: 'Fields',
+  allFields: 'All fields',
+  searchFields: 'Search fields',
+  otherFields: 'Other',
+  addTo: (area) => `Add to ${area}`,
+  removeField: 'Remove',
+  moveTo: (area) => `Move to ${area}`,
+  moveUp: 'Move before',
+  moveDown: 'Move after',
+  fieldOptions: (field) => `Options of ${field}`,
+  sortAscending: 'Sort ascending',
+  sortDescending: 'Sort descending',
+  sortedAscending: (field) => `${field}: ascending. Switch to descending`,
+  sortedDescending: (field) => `${field}: descending. Switch to ascending`,
+  filter: (field) => `Filter ${field}`,
+  filterActive: 'Filtered',
+  searchValues: 'Search',
+  selectAll: 'Select all',
+  noValues: 'No values',
+  apply: 'Apply',
+  cancel: 'Cancel',
+  clearFilter: 'Clear filter',
+  close: 'Close',
+  expand: (header) => `Expand ${header}`,
+  collapse: (header) => `Collapse ${header}`,
+  expandAll: 'Expand all',
+  collapseAll: 'Collapse all',
+  sortByThisColumn: (field) => `Sort ${field} by this column`,
+  sortByThisRow: (field) => `Sort ${field} by this row`,
+  removeSummarySort: 'Remove sorting by values',
+  showDetails: 'Show details',
+  summary: 'Summarize by',
+  showAs: 'Show as',
+  runningTotal: 'Running total',
+  runningTotalOff: 'Off',
+  runningTotalRow: 'Along the row',
+  runningTotalColumn: 'Down the column',
+  summaryTypes: {
+    sum: 'Sum',
+    count: 'Count',
+    min: 'Minimum',
+    max: 'Maximum',
+    avg: 'Average',
+    custom: 'Custom',
+  },
+  displayModes: {
+    value: 'Value',
+    absoluteVariation: 'Difference from previous',
+    percentVariation: '% difference from previous',
+    percentOfColumnTotal: '% of parent row',
+    percentOfRowTotal: '% of parent column',
+    percentOfColumnGrandTotal: '% of column total',
+    percentOfRowGrandTotal: '% of row total',
+    percentOfGrandTotal: '% of grand total',
+  },
+  exportExcel: 'Excel (.xlsx)',
+  exportCsv: 'CSV',
+  export: 'Export',
+  showChart: 'Show chart',
+  hideChart: 'Hide chart',
+  reset: 'Reset',
+  details: 'Details',
+  detailsCount: (shown, total) =>
+    shown < total ? `Showing ${shown} of ${total} records` : `${total} records`,
+  chartTooManySeries: (shown, total) => `Showing ${shown} of ${total} series`,
+  rows: 'rows',
+};
+
+export const ES_PIVOT_STRINGS: PivotStrings = {
+  grandTotal: 'Total general',
+  total: (header) => `Total ${header}`,
+  emptyValue: '(vacío)',
+  noData: 'No hay datos para estos campos y filtros',
+  noMeasures: 'Agrega un campo a Valores para ver cifras',
+  loading: 'Cargando…',
+  loadError: 'No se pudieron cargar los datos',
+  retry: 'Reintentar',
+  areas: { row: 'Filas', column: 'Columnas', data: 'Valores', filter: 'Filtros' },
+  areaHints: {
+    row: 'Suelta un campo aquí para agrupar filas',
+    column: 'Suelta un campo aquí para agrupar columnas',
+    data: 'Suelta un campo aquí para totalizarlo',
+    filter: 'Suelta un campo aquí para filtrar por él',
+  },
+  fieldChooser: 'Campos',
+  allFields: 'Todos los campos',
+  searchFields: 'Buscar campos',
+  otherFields: 'Otros',
+  addTo: (area) => `Agregar a ${area}`,
+  removeField: 'Quitar',
+  moveTo: (area) => `Mover a ${area}`,
+  moveUp: 'Mover antes',
+  moveDown: 'Mover después',
+  fieldOptions: (field) => `Opciones de ${field}`,
+  sortAscending: 'Orden ascendente',
+  sortDescending: 'Orden descendente',
+  sortedAscending: (field) => `${field}: ascendente. Cambiar a descendente`,
+  sortedDescending: (field) => `${field}: descendente. Cambiar a ascendente`,
+  filter: (field) => `Filtrar ${field}`,
+  filterActive: 'Con filtro',
+  searchValues: 'Buscar',
+  selectAll: 'Seleccionar todo',
+  noValues: 'Sin valores',
+  apply: 'Aplicar',
+  cancel: 'Cancelar',
+  clearFilter: 'Quitar filtro',
+  close: 'Cerrar',
+  expand: (header) => `Expandir ${header}`,
+  collapse: (header) => `Contraer ${header}`,
+  expandAll: 'Expandir todo',
+  collapseAll: 'Contraer todo',
+  sortByThisColumn: (field) => `Ordenar ${field} por esta columna`,
+  sortByThisRow: (field) => `Ordenar ${field} por esta fila`,
+  removeSummarySort: 'Quitar orden por valores',
+  showDetails: 'Ver detalle',
+  summary: 'Resumir por',
+  showAs: 'Mostrar como',
+  runningTotal: 'Acumulado',
+  runningTotalOff: 'No',
+  runningTotalRow: 'A lo largo de la fila',
+  runningTotalColumn: 'A lo largo de la columna',
+  summaryTypes: {
+    sum: 'Suma',
+    count: 'Cuenta',
+    min: 'Mínimo',
+    max: 'Máximo',
+    avg: 'Promedio',
+    custom: 'Personalizado',
+  },
+  displayModes: {
+    value: 'Valor',
+    absoluteVariation: 'Diferencia con el anterior',
+    percentVariation: '% de diferencia con el anterior',
+    percentOfColumnTotal: '% de la fila superior',
+    percentOfRowTotal: '% de la columna superior',
+    percentOfColumnGrandTotal: '% del total de la columna',
+    percentOfRowGrandTotal: '% del total de la fila',
+    percentOfGrandTotal: '% del total general',
+  },
+  exportExcel: 'Excel (.xlsx)',
+  exportCsv: 'CSV',
+  export: 'Exportar',
+  showChart: 'Ver gráfico',
+  hideChart: 'Ocultar gráfico',
+  reset: 'Restablecer',
+  details: 'Detalle',
+  detailsCount: (shown, total) =>
+    shown < total ? `Se muestran ${shown} de ${total} registros` : `${total} registros`,
+  chartTooManySeries: (shown, total) => `Se muestran ${shown} de ${total} series`,
+  rows: 'filas',
+};

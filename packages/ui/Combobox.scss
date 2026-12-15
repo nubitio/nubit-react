@@ -124,33 +124,175 @@
   }
 }
 
-.nb-combobox-tags [role='grid'] {
+// ── Multiple selection ────────────────────────────────────────────────────────
+// The field itself holds what is chosen: each choice is a chip with its own remove
+// button, and the search box follows the last chip and wraps with them.
+
+.nb-combobox--multiple {
+  align-items: center;
+  background: var(--surface-1);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-sizing: border-box;
+  cursor: text;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
+  min-height: var(--control-height-form);
+  padding: 3px calc(var(--nb-combobox-action-size) * var(--nb-combobox-action-count) + 10px) 3px
+    var(--space-1);
+  transition:
+    border-color var(--transition-base),
+    box-shadow var(--transition-base);
+
+  &:hover:not([data-disabled]):not(:focus-within) {
+    border-color: var(--text-tertiary);
+  }
+
+  &:focus-within {
+    border-color: var(--accent-color);
+    box-shadow: 0 0 0 3px var(--focus-ring-color);
+  }
+
+  &.nb-combobox--invalid {
+    border-color: var(--error-color);
+
+    &:focus-within {
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--error-color) 22%, transparent);
+    }
+  }
+
+  &[data-disabled] {
+    background: var(--surface-0);
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  // The search box gives its frame to the field around it.
+  .nb-combobox__input,
+  .nb-combobox__input:hover,
+  .nb-combobox__input:focus {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    // Narrow enough to stay beside the last chip; it takes a line of its own only when none is left.
+    flex: 1 1 3ch;
+    min-height: calc(var(--control-height-form) - 8px);
+    min-width: 3ch;
+    padding: 0 var(--space-2);
+    width: auto;
+  }
+
+  .nb-combobox__actions {
+    align-items: flex-start;
+    padding-top: 3px;
+  }
+}
+
+.nb-combobox-tags,
+.nb-combobox-tags__value {
+  display: contents;
+
+  [role='grid'] {
+    display: contents;
+  }
 }
 
 .nb-combobox-tags__tag {
   align-items: center;
-  background: var(--surface-0);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  color: var(--text-primary);
+  background: var(--accent-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--accent-on-subtle);
+  cursor: default;
   display: inline-flex;
   font-size: var(--font-size-sm);
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
+  font-weight: var(--font-weight-medium);
+  gap: 2px;
+  line-height: 1.2;
+  max-width: 100%;
+  min-height: calc(var(--control-height-form) - 8px);
+  padding: 0 2px 0 var(--space-2);
 
   &[data-focus-visible] {
     outline: 2px solid var(--focus-ring-color);
-    outline-offset: 2px;
+    outline-offset: 1px;
+  }
+
+  // Read-only and disabled chips have no remove button to make room for.
+  &:not(:has(.nb-combobox-tags__remove)) {
+    padding-right: var(--space-2);
   }
 }
 
 .nb-combobox-tags__remove {
+  align-items: center;
   background: transparent;
   border: 0;
-  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  color: inherit;
   cursor: pointer;
-  font: inherit;
+  display: inline-flex;
+  flex: 0 0 auto;
+  height: 20px;
+  justify-content: center;
+  opacity: 0.7;
+  padding: 0;
+  width: 20px;
+
+  svg {
+    display: block;
+    fill: none;
+    height: 12px;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-width: 2.25;
+    width: 12px;
+  }
+
+  &:hover {
+    background: color-mix(in srgb, currentColor 14%, transparent);
+    opacity: 1;
+  }
+
+  &:focus-visible {
+    opacity: 1;
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: -1px;
+  }
+}
+
+// In a list where several can be chosen each option shows a checkbox, so it is clear
+// that choosing one does not replace the others.
+.nb-combobox-popup__check {
+  align-items: center;
+  background: var(--surface-1);
+  border: 1.5px solid var(--border-color);
+  border-radius: 4px;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 0 0 16px;
+  height: 16px;
+  justify-content: center;
+  width: 16px;
+
+  svg {
+    display: block;
+    fill: none;
+    height: 12px;
+    opacity: 0;
+    stroke: var(--surface-1);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 3;
+    width: 12px;
+  }
+
+  [data-selected] > & {
+    background: var(--accent-color);
+    border-color: var(--accent-color);
+
+    svg {
+      opacity: 1;
+    }
+  }
 }

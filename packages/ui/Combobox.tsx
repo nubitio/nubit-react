@@ -4,6 +4,7 @@ import {
   ComboBox as AriaCombobox,
   ComboBoxStateContext,
   ComboBoxValue,
+  Group,
   Input,
   Label,
   ListBox,
@@ -158,6 +159,78 @@ function SelectionCombobox({
         ? strings.enterSearch
         : undefined;
 
+  const field = (
+    <ComboboxInput
+      {...inputProps}
+      openOnClick={!disabled && !readOnly}
+      ref={inputRef}
+      id={inputId}
+      className={`nb-input nb-combobox__input${invalid || error ? ' nb-input--invalid' : ''}${inputClassName ? ` ${inputClassName}` : ''}`}
+      onKeyDown={(event) => {
+        inputProps.onKeyDown?.(event);
+        // Let React Aria close its popup, but keep the same Escape from
+        // reaching a surrounding dialog's document-level listener.
+        if (open && event.key === 'Escape') event.stopPropagation();
+        if (!event.defaultPrevented && event.key === 'PageDown' && remote.hasMore) {
+          event.preventDefault();
+          void remote.loadMore();
+        }
+      }}
+      aria-invalid={inputProps['aria-invalid'] ?? (invalid || !!error || undefined)}
+      aria-describedby={description}
+    />
+  );
+  const actions = (
+    <div className="nb-combobox__actions">
+      {clearable && !readOnly && (
+        <ComboboxClear
+          label={clearLabel ?? strings.clear}
+          disabled={disabled}
+          multiple={multiple}
+        />
+      )}
+      <AriaButton className="nb-combobox__action" aria-label={openLabel ?? strings.openOptions}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </AriaButton>
+    </div>
+  );
+  const tags = selectedOptions.length > 0 && (
+    <ComboBoxValue className="nb-combobox-tags__value">
+      {() => (
+        <TagGroup
+          aria-label={selectedLabel ?? strings.selectedOptions}
+          onRemove={
+            disabled || readOnly
+              ? undefined
+              : (keys) => onChange(selected.filter((key) => !keys.has(key)))
+          }
+          className="nb-combobox-tags"
+        >
+          <TagList items={selectedOptions}>
+            {(option) => (
+              <Tag id={option.value} textValue={option.label} className="nb-combobox-tags__tag">
+                {option.label}
+                {!disabled && !readOnly && (
+                  <AriaButton
+                    slot="remove"
+                    className="nb-combobox-tags__remove"
+                    aria-label={removeLabel?.(option) ?? strings.removeOption}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="m6 6 12 12M18 6 6 18" />
+                    </svg>
+                  </AriaButton>
+                )}
+              </Tag>
+            )}
+          </TagList>
+        </TagGroup>
+      )}
+    </ComboBoxValue>
+  );
+
   return (
     <AriaCombobox<ComboboxOption, 'single' | 'multiple'>
       {...(loadOptions ? { items: remote.items } : { defaultItems: options })}
@@ -184,74 +257,20 @@ function SelectionCombobox({
       className={`nb-form-field${className ? ` ${className}` : ''}`}
     >
       {label && <Label className="nb-form-field__label">{label}</Label>}
-      <div className="nb-combobox">
-        <ComboboxInput
-          {...inputProps}
-          openOnClick={!disabled && !readOnly}
-          ref={inputRef}
-          id={inputId}
-          className={`nb-input nb-combobox__input${invalid || error ? ' nb-input--invalid' : ''}${inputClassName ? ` ${inputClassName}` : ''}`}
-          onKeyDown={(event) => {
-            inputProps.onKeyDown?.(event);
-            // Let React Aria close its popup, but keep the same Escape from
-            // reaching a surrounding dialog's document-level listener.
-            if (open && event.key === 'Escape') event.stopPropagation();
-            if (!event.defaultPrevented && event.key === 'PageDown' && remote.hasMore) {
-              event.preventDefault();
-              void remote.loadMore();
-            }
-          }}
-          aria-invalid={inputProps['aria-invalid'] ?? (invalid || !!error || undefined)}
-          aria-describedby={description}
-        />
-        <div className="nb-combobox__actions">
-          {clearable && !readOnly && (
-            <ComboboxClear
-              label={clearLabel ?? strings.clear}
-              disabled={disabled}
-              multiple={multiple}
-            />
-          )}
-          <AriaButton className="nb-combobox__action" aria-label={openLabel ?? strings.openOptions}>
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </AriaButton>
+      {multiple ? (
+        // One field holds what is chosen and the search box, so the selection reads as the field's value.
+        <Group
+          className={`nb-combobox nb-combobox--multiple${invalid || error ? ' nb-combobox--invalid' : ''}`}
+        >
+          {tags}
+          {field}
+          {actions}
+        </Group>
+      ) : (
+        <div className="nb-combobox">
+          {field}
+          {actions}
         </div>
-      </div>
-      {multiple && selectedOptions.length > 0 && (
-        <ComboBoxValue>
-          {() => (
-            <TagGroup
-              aria-label={selectedLabel ?? strings.selectedOptions}
-              onRemove={
-                disabled || readOnly
-                  ? undefined
-                  : (keys) => onChange(selected.filter((key) => !keys.has(key)))
-              }
-              className="nb-combobox-tags"
-            >
-              <TagList items={selectedOptions}>
-                {(option) => (
-                  <Tag id={option.value} textValue={option.label} className="nb-combobox-tags__tag">
-                    {option.label}
-                    {!disabled && !readOnly && (
-                      <AriaButton
-                        slot="remove"
-                        className="nb-combobox-tags__remove"
-                        aria-label={removeLabel?.(option) ?? strings.removeOption}
-                      >
-                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                          <path d="m6 6 12 12M18 6 6 18" />
-                        </svg>
-                      </AriaButton>
-                    )}
-                  </Tag>
-                )}
-              </TagList>
-            </TagGroup>
-          )}
-        </ComboBoxValue>
       )}
       <Popover
         UNSTABLE_portalContainer={overlayContainer ?? undefined}
@@ -287,9 +306,17 @@ function SelectionCombobox({
             >
               {({ isSelected }) => (
                 <>
-                  <span className="nb-combobox-popup__indicator" aria-hidden="true">
-                    {isSelected ? '✓' : ''}
-                  </span>
+                  {multiple ? (
+                    <span className="nb-combobox-popup__check" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" focusable="false">
+                        <path d="m5 12.5 4.5 4.5L19 7.5" />
+                      </svg>
+                    </span>
+                  ) : (
+                    <span className="nb-combobox-popup__indicator" aria-hidden="true">
+                      {isSelected ? '✓' : ''}
+                    </span>
+                  )}
                   {option.content ?? option.label}
                 </>
               )}

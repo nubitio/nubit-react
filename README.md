@@ -11,7 +11,7 @@ Nine packages, published lockstep under the `@nubitio` npm scope:
 | [`@nubitio/admin`](packages/admin)             | Responsive admin shell: sidebar, header, screen-size utilities       |
 | [`@nubitio/crud`](packages/crud)               | Declarative CRUD engine: field DSL, forms, datagrids, RBAC           |
 | [`@nubitio/hydra`](packages/hydra)             | Schema discovery and data sources from Hydra/OpenAPI docs            |
-| [`@nubitio/dashboard`](packages/dashboard)     | Declarative dashboards: stat cards, bar/donut charts, tables         |
+| [`@nubitio/dashboard`](packages/dashboard)     | Declarative dashboards (stat cards, charts, tables) and a pivot grid |
 | [`@nubitio/devextreme`](packages/devextreme)   | Optional DevExtreme grid and form adapters                           |
 | [`@nubitio/react-admin`](packages/react-admin) | Batteries-included umbrella — install this one                       |
 | [`@nubitio/eject`](packages/eject)             | CLI for generating explicit fields and pages from discovered schemas |

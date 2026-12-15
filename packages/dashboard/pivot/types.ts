@@ -1,0 +1,222 @@
+import type { CSSProperties, ReactNode } from 'react';
+
+/** One fact row of a local pivot source. */
+export type PivotRow = Record<string, unknown>;
+
+/** A value a header can take. `null` is the "no value" group. */
+export type PivotValue = string | number | boolean | null;
+
+export type PivotArea = 'row' | 'column' | 'data' | 'filter';
+
+export type PivotDataType = 'string' | 'number' | 'date';
+
+/**
+ * How a field's raw value becomes a header value.
+ * Date parts need `dataType: 'date'`; a number buckets a numeric field (`100` → 0-99, 100-199…).
+ */
+export type PivotGroupInterval =
+  'year' | 'quarter' | 'month' | 'yearMonth' | 'day' | 'date' | 'dayOfWeek' | number;
+
+export type PivotSummaryType = 'sum' | 'count' | 'min' | 'max' | 'avg' | 'custom';
+
+export type PivotDisplayMode =
+  | 'value'
+  | 'absoluteVariation'
+  | 'percentVariation'
+  | 'percentOfColumnTotal'
+  | 'percentOfRowTotal'
+  | 'percentOfColumnGrandTotal'
+  | 'percentOfRowGrandTotal'
+  | 'percentOfGrandTotal';
+
+export type PivotSortOrder = 'asc' | 'desc';
+
+export type PivotNumberFormat =
+  | 'number'
+  | 'integer'
+  | 'currency'
+  | 'percent'
+  | Intl.NumberFormatOptions
+  | ((value: number) => string);
+
+/** A mergeable aggregate: what a remote source may return instead of a finished number. */
+export interface PivotPartial {
+  sum?: number;
+  count?: number;
+  min?: number | null;
+  max?: number | null;
+}
+
+/**
+ * A custom aggregate for local data. It must be mergeable, because every subtotal and grand total
+ * is built by merging the aggregates of the finest groups.
+ */
+export interface PivotCustomSummary<Row = PivotRow, Acc = unknown> {
+  init: () => Acc;
+  step: (acc: Acc, row: Row) => Acc;
+  merge: (a: Acc, b: Acc) => Acc;
+  result: (acc: Acc) => number | null;
+}
+
+/** What a calculated measure may read: the other measures of the same cell and of its totals. */
+export interface PivotCalculateContext {
+  /** Value of another measure in this same cell. */
+  value: (measureId: string) => number | null;
+  /** Value of a measure in the grand total cell. */
+  grandTotal: (measureId: string) => number | null;
+  rowPath: PivotValue[];
+  columnPath: PivotValue[];
+}
+
+export interface PivotSortBySummary {
+  /** Id of the measure whose value orders the headers. */
+  field: string;
+  /** Header path on the other axis to read the value from. Empty or missing: the grand total. */
+  path?: PivotValue[];
+}
+
+export interface PivotField<Row = PivotRow> {
+  /** Unique id. Defaults to `dataField`, plus the group interval when there is one. */
+  id?: string;
+  /** Property of the row. Optional for `count` measures and for fields with a `selector`. */
+  dataField?: string;
+  /** Reads the raw value from a row (local data only). Wins over `dataField`. */
+  selector?: (row: Row) => unknown;
+  caption: string;
+  /** Section the field is listed under in the field chooser. */
+  group?: string;
+  dataType?: PivotDataType;
+  groupInterval?: PivotGroupInterval;
+  /** Where the field starts. Missing: only offered in the field chooser. */
+  area?: PivotArea;
+  areaIndex?: number;
+  /** Areas the user may drop the field into. Defaults to every area. */
+  allowedAreas?: PivotArea[];
+  /** `false` hides the field from the field chooser too. */
+  visible?: boolean;
+
+  // ── headers (row / column / filter areas) ─────────────────────────────────
+  sortOrder?: PivotSortOrder;
+  /** Orders the headers by a measure instead of by their own value. */
+  sortBySummary?: PivotSortBySummary;
+  /** Custom order of two header values. */
+  compare?: (a: PivotValue, b: PivotValue) => number;
+  filterType?: 'include' | 'exclude';
+  filterValues?: PivotValue[];
+  /** Whether the headers of this field start expanded. */
+  expanded?: boolean;
+  /** `false` drops the subtotal of this field's headers. */
+  showTotals?: boolean;
+  /** Text of a header value. */
+  customizeText?: (value: PivotValue) => string;
+  /** Width in px of this field's row header column (standard layout). */
+  width?: number;
+
+  // ── measures (data area) ──────────────────────────────────────────────────
+  summaryType?: PivotSummaryType;
+  customSummary?: PivotCustomSummary<Row>;
+  /** A measure computed from other measures at every level (margin % = profit / sales). */
+  calculate?: (context: PivotCalculateContext) => number | null;
+  summaryDisplayMode?: PivotDisplayMode;
+  /** Accumulate along the row (left to right) or along the column (top to bottom). */
+  runningTotal?: 'row' | 'column';
+  /** Let variations and running totals continue across the parent header's border. */
+  allowCrossGroupCalculation?: boolean;
+  format?: PivotNumberFormat;
+}
+
+/** The part of a field the user can change, and the part that is stored. */
+export interface PivotFieldState {
+  area?: PivotArea | null;
+  areaIndex?: number;
+  sortOrder?: PivotSortOrder;
+  sortBySummary?: PivotSortBySummary | null;
+  filterType?: 'include' | 'exclude';
+  filterValues?: PivotValue[] | null;
+  summaryType?: PivotSummaryType;
+  summaryDisplayMode?: PivotDisplayMode;
+  runningTotal?: 'row' | 'column' | null;
+}
+
+/** Serializable state of a pivot grid: safe to keep in localStorage or on the server. */
+export interface PivotState {
+  fields: Record<string, PivotFieldState>;
+  /** Expansion overrides by header path key (see `pathKey`). */
+  rowExpansion: Record<string, boolean>;
+  columnExpansion: Record<string, boolean>;
+}
+
+// ── data source ──────────────────────────────────────────────────────────────
+
+export interface PivotGroupSpec {
+  id: string;
+  dataField?: string;
+  dataType?: PivotDataType;
+  groupInterval?: PivotGroupInterval;
+}
+
+export interface PivotMeasureSpec {
+  id: string;
+  dataField?: string;
+  summaryType: PivotSummaryType;
+}
+
+export interface PivotFilterSpec extends PivotGroupSpec {
+  type: 'include' | 'exclude';
+  values: PivotValue[];
+}
+
+/** What the grid asks a source for: `GROUP BY groupBy` with `measures`, `WHERE filters`. */
+export interface PivotQuery {
+  groupBy: PivotGroupSpec[];
+  measures: PivotMeasureSpec[];
+  filters: PivotFilterSpec[];
+}
+
+/** One group: a key per `groupBy` entry and a value per measure, both in query order. */
+export interface PivotGroupRecord {
+  keys: PivotValue[];
+  values: Array<number | null | PivotPartial>;
+}
+
+export interface PivotDrillQuery {
+  /** Equality conditions that pin the cell: one per header value of its row and column paths. */
+  conditions: Array<PivotGroupSpec & { value: PivotValue }>;
+  filters: PivotFilterSpec[];
+  measure?: PivotMeasureSpec;
+}
+
+/**
+ * A remote pivot source. `load` returns the finest groups (one per combination of the fields in
+ * the row and column areas); the grid builds every subtotal from them, so `avg` measures must come
+ * back as `{ sum, count }` and never as a finished average.
+ */
+export interface PivotDataSource<Row = PivotRow> {
+  load: (query: PivotQuery, signal?: AbortSignal) => Promise<PivotGroupRecord[]>;
+  /** The fact rows behind one cell. Without it the grid offers no drill-down. */
+  drillDown?: (query: PivotDrillQuery, signal?: AbortSignal) => Promise<Row[]>;
+}
+
+// ── what the grid hands to callbacks ─────────────────────────────────────────
+
+export type PivotCellKind = 'value' | 'total' | 'grandTotal';
+
+export interface PivotCellInfo {
+  rowPath: PivotValue[];
+  columnPath: PivotValue[];
+  rowKind: PivotCellKind;
+  columnKind: PivotCellKind;
+  /** Id of the measure. */
+  measure: string;
+  value: number | null;
+  text: string;
+}
+
+export interface PivotDrillDownColumn<Row = PivotRow> {
+  key: string;
+  caption: string;
+  render?: (row: Row) => ReactNode;
+  align?: 'left' | 'right';
+}
+
+export type PivotCellStyle = (cell: PivotCellInfo) => CSSProperties | undefined;

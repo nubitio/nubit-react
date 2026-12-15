@@ -18,6 +18,7 @@ import { UsersPage } from './pages/UsersPage';
 import { UsersDevExtremePage } from './pages/UsersDevExtremePage';
 import { FieldTypesPage } from './pages/FieldTypesPage';
 import { DashboardDemoPage } from './pages/DashboardDemoPage';
+import { PivotDemoPage } from './pages/PivotDemoPage';
 import { CatalogDemoPage } from './pages/CatalogDemoPage';
 
 // JSONPlaceholder speaks the _page/_limit dialect and ignores unknown params.
@@ -29,6 +30,7 @@ const queryClient = new QueryClient({
 
 const menu: AdminMenuItem[] = [
   { text: 'Dashboard', icon: 'ph ph-chart-line-up', path: '/dashboard' },
+  { text: 'Pivot grid', icon: 'ph ph-table', path: '/pivot' },
   { text: 'Catalog demo', icon: 'ph ph-package', path: '/catalog' },
   { text: 'UI Showcase', icon: 'ph ph-squares-four', path: '/showcase' },
   { text: 'Users (CRUD)', icon: 'ph ph-users', path: '/users' },
@@ -87,6 +89,7 @@ export function App() {
                 <Routes>
                   <Route path="/" element={<Navigate to="/dashboard" replace />} />
                   <Route path="/dashboard" element={<DashboardDemoPage />} />
+                  <Route path="/pivot" element={<PivotDemoPage />} />
                   {crudRoute('/catalog', <CatalogDemoPage />)}
                   <Route path="/showcase" element={<ShowcasePage />} />
                   <Route path="/users" element={<UsersPage />} />

@@ -99,3 +99,16 @@ A test pinning current behaviour through the `SchemaCrudPage` interface with a
 fake ResourceStore adapter — render, filter, edit, submit, assert on the
 wire. These tests survive internal refactors because they exercise the seam,
 not the implementation.
+
+## Pivot grid
+
+`PivotGrid` (`packages/dashboard/pivot`) is the analysis table: fields dragged into four areas
+(row, column, data, filter), subtotals on both axes, display modes, drill-down, chart and export.
+Three terms matter in its code. A **group record** is one finest group (a key per row and column
+field, a mergeable aggregate per measure): local rows are reduced to them and a remote
+`PivotDataSource` returns them, so both paths share everything after loading. The **cube** merges
+every group record into all the (row prefix × column prefix) cells it belongs to, which is where
+subtotals come from. The **model** flattens both header trees into the lines on screen for a given
+expansion state. Only a change of fields, measures or filters reloads group records; expansion and
+sorting rebuild the model or the cube from what is loaded. Usage and the server contract:
+`docs/architecture/pivot-grid.md`. Decided 2026-12-15.

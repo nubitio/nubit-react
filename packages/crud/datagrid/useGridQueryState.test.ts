@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Field } from '../field/Field';
 import { FieldType } from '../field/FieldType';
-import { textField, numberField } from '../field/FieldBuilders';
+import { textField, numberField, switchField } from '../field/FieldBuilders';
 import { BETWEEN_VALUE_SEPARATOR } from '../field/registry/shared';
 import { FILTER_DEBOUNCE_MS, useGridQueryState } from './useGridQueryState';
 
@@ -32,6 +32,16 @@ describe('useGridQueryState', () => {
       expect(result.current.sort).toEqual([]);
       expect(result.current.page).toBe(0);
       expect(result.current.pageSize).toBe(20);
+    });
+
+    it('starts filtered by the filterValue a field declares', () => {
+      const active = switchField().name('isActive').label('Active').filterValue(true).build();
+      const { result } = renderHook(() =>
+        useGridQueryState({ fields: [name, active], initialPageSize: 20 }),
+      );
+
+      expect(result.current.filters).toEqual({ isActive: 'true' });
+      expect(result.current.filterInputs).toEqual({ isActive: 'true' });
     });
 
     it('seeds an operator for every filterable field and none for the rest', () => {

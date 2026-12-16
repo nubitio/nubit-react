@@ -23,6 +23,17 @@ export function computeDefaultOperators(fields: Field[]): Record<string, string>
   return defaults;
 }
 
+/** The filter row's starting values: each filterable field declared with a filterValue. */
+export function computeDefaultFilters(fields: Field[]): Record<string, string> {
+  const defaults: Record<string, string> = {};
+  fields.forEach((field) => {
+    const value = field.filterValue;
+    if (!field.filterable || value === undefined || value === null || value === '') return;
+    defaults[field.name] = value instanceof Date ? value.toISOString().slice(0, 10) : String(value);
+  });
+  return defaults;
+}
+
 export function buildFilterExpression(
   filters: Record<string, string>,
   operators: Record<string, string>,

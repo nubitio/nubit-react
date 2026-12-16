@@ -17,6 +17,7 @@ import {
   dateField,
   entityField,
   enumField,
+  switchField,
 } from '../FieldBuilders';
 import type { Field } from '../Field';
 
@@ -37,7 +38,6 @@ describe('filter operators', () => {
       FieldType.PASSWORD,
       FieldType.TEXTAREA,
       FieldType.RADIO,
-      FieldType.CHECKBOX,
       FieldType.FILE,
       FieldType.TAGS,
       FieldType.HTML,
@@ -72,7 +72,13 @@ describe('filter operators', () => {
   });
 
   it('option-backed types only offer equality', () => {
-    for (const type of [FieldType.ENUM, FieldType.SELECT, FieldType.SWITCH, FieldType.ENTITY]) {
+    for (const type of [
+      FieldType.ENUM,
+      FieldType.SELECT,
+      FieldType.SWITCH,
+      FieldType.CHECKBOX,
+      FieldType.ENTITY,
+    ]) {
       const mod = getFieldTypeModule(type);
       expect(mod.defaultFilterOperator).toBe('=');
       expect(mod.filterOperators.map((op) => op.value)).toEqual(['=']);
@@ -122,6 +128,17 @@ describe('filter term expansion', () => {
     ).toEqual([
       ['soldOn', '>=', '2026-01-01 00:00:00'],
       ['soldOn', '<=', '2026-01-31 23:59:59'],
+    ]);
+  });
+
+  it('sends a yes/no filter as a real boolean', () => {
+    const active = switchField().name('isActive').label('Active').build();
+    const paid = { ...active, name: 'paid', type: FieldType.CHECKBOX };
+    expect(getFieldTypeModule(FieldType.SWITCH).buildFilterTerms(active, '=', 'true')).toEqual([
+      ['isActive', '=', true],
+    ]);
+    expect(getFieldTypeModule(FieldType.CHECKBOX).buildFilterTerms(paid, '=', 'false')).toEqual([
+      ['paid', '=', false],
     ]);
   });
 

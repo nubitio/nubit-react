@@ -1,14 +1,14 @@
 import React from 'react';
 import type { FieldTypeModule } from '../FieldTypeModule';
-import { FilterValueDropdown, filterControlId } from '../filterHelpers';
-import { defaultBuildFilterTerms, EQUALITY_OPERATORS, getEnumDisplayValue, KEEP } from '../shared';
+import { BooleanFilterCellRender, buildBooleanFilterTerms } from './booleanFilter';
+import { EQUALITY_OPERATORS, getEnumDisplayValue, KEEP } from '../shared';
 
 export const switchTypeModule: FieldTypeModule = {
   controlKind: 'switch',
   formWidth: () => 'compact',
   defaultFilterOperator: '=',
   filterOperators: EQUALITY_OPERATORS,
-  buildFilterTerms: defaultBuildFilterTerms,
+  buildFilterTerms: buildBooleanFilterTerms,
   // SWITCH cells resolve through field.data like ENUM (on/off option labels).
   // Most switch fields carry no field.data (no explicit on/off labels), so
   // this falls through to the raw boolean — yesLabel/noLabel must be
@@ -32,21 +32,5 @@ export const switchTypeModule: FieldTypeModule = {
       <span className="nb-form__toggle-label">{field.label}</span>
     </label>
   ),
-  FilterCellRender: (cell) => {
-    const { field, value, t, onSelectChange } = cell;
-    return (
-      <FilterValueDropdown
-        id={filterControlId(cell)}
-        ariaLabel={t('grid.filterColumn', { column: field.label })}
-        value={value}
-        className="nb-datagrid__filter-select"
-        placeholder={t('grid.allFilter')}
-        options={(field.data ?? []).map((item) => ({
-          value: String(item['value'] ?? ''),
-          label: String(item['text'] ?? item['value'] ?? ''),
-        }))}
-        onChange={onSelectChange}
-      />
-    );
-  },
+  FilterCellRender: BooleanFilterCellRender,
 };

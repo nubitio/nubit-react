@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Field } from '../field/Field';
 import { BETWEEN_VALUE_SEPARATOR, splitBetweenValue } from '../field/registry/shared';
-import { computeDefaultOperators, getDefaultFilterOperator, joinBetweenValue } from './FilterRow';
+import {
+  computeDefaultFilters,
+  computeDefaultOperators,
+  getDefaultFilterOperator,
+  joinBetweenValue,
+} from './FilterRow';
 
 export type SortRule = { selector: string; desc: boolean };
 
@@ -72,8 +77,14 @@ export function useGridQueryState({
   initialPageSize,
   onFilterChange,
 }: GridQueryStateOptions): GridQueryState {
-  const [filters, setFilters] = useState<Record<string, string>>({});
-  const [filterInputs, setFilterInputs] = useState<Record<string, string>>({});
+  // A field declared with a filterValue starts filtered by it (a list of tills shows only the active ones);
+  // the person can still clear or change it in the filter row.
+  const [filters, setFilters] = useState<Record<string, string>>(() =>
+    computeDefaultFilters(fields),
+  );
+  const [filterInputs, setFilterInputs] = useState<Record<string, string>>(() =>
+    computeDefaultFilters(fields),
+  );
   const [searchInput, setSearchInputState] = useState('');
   const [searchValue, setSearchValue] = useState('');
   const [filterOperators, setFilterOperators] = useState<Record<string, string>>(() =>

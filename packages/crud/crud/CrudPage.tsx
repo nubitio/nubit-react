@@ -220,11 +220,8 @@ const CrudPageInner = <T extends DataRecord = DataRecord>({
       datagridFields.map((field) => {
         const routeFilterValue = initialFilters[field.name];
         if (routeFilterValue === undefined) {
-          if (field.filterValue === undefined) {
-            return field;
-          }
-
-          return { ...field, filterValue: undefined };
+          // The field's own filterValue is the grid's starting filter.
+          return field;
         }
 
         return {

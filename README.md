@@ -11,7 +11,7 @@ Nine packages, published lockstep under the `@nubitio` npm scope:
 | [`@nubitio/admin`](packages/admin)             | Responsive admin shell: sidebar, header, screen-size utilities       |
 | [`@nubitio/crud`](packages/crud)               | Declarative CRUD engine: field DSL, forms, datagrids, RBAC           |
 | [`@nubitio/hydra`](packages/hydra)             | Schema discovery and data sources from Hydra/OpenAPI docs            |
-| [`@nubitio/dashboard`](packages/dashboard)     | Declarative dashboards: stat cards, bar/donut charts, tables         |
+| [`@nubitio/dashboard`](packages/dashboard)     | Declarative dashboards (stat cards, charts, tables) and a pivot grid |
 | [`@nubitio/devextreme`](packages/devextreme)   | Optional DevExtreme grid and form adapters                           |
 | [`@nubitio/react-admin`](packages/react-admin) | Batteries-included umbrella — install this one                       |
 | [`@nubitio/eject`](packages/eject)             | CLI for generating explicit fields and pages from discovered schemas |
@@ -53,15 +53,7 @@ pnpm example:dev      # run the demo app (build packages first)
 
 ## Releasing
 
-Versions are lockstep across all packages; release notes are GitHub Releases (no changelog files):
-
-```bash
-node scripts/set-version.mjs 0.2.0
-git commit -am "release: v0.2.0"
-git tag v0.2.0 && git push && git push --tags
-```
-
-The [release workflow](.github/workflows/release.yml) validates, publishes every package to npm with provenance, and creates the GitHub Release with auto-generated notes. Requires the `NPM_TOKEN` repository secret.
+Versions are lockstep across all packages and semantic; release notes are GitHub Releases (no changelog files). Nobody tags or bumps `package.json` by hand: when CI passes on `main`, the Conventional Commits since the last tag decide the version (`feat` → minor, `fix`/`perf`/`revert` → patch, `!` or `BREAKING CHANGE:` → major; docs, chore, ci, test, refactor alone release nothing), CI creates the tag `vX.Y.Z` and runs the [release workflow](.github/workflows/release.yml) on it. That workflow sets every package to the tag's version, validates, publishes to npm with provenance (trusted publishing), and creates the GitHub Release with auto-generated notes. To force a version (or a release candidate such as `v3.0.0-rc.1`): Actions → CI → Run workflow on `main` with `version`.
 
 ## Security
 

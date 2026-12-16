@@ -1,0 +1,766 @@
+@use 'variables' as *;
+
+// ─── PivotGrid ────────────────────────────────────────────────────────────────
+// BEM: .nb-pivot  /  __toolbar  __panel  __scroll  __header  __cell
+//      .nb-pivot-zone  .nb-pivot-chip  .nb-pivot-menu  .nb-pivot-filter  .nb-pivot-chooser
+
+.nb-pivot {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  font-size: var(--font-size-sm);
+  min-width: 0;
+  overflow: hidden;
+
+  &__toolbar {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    justify-content: space-between;
+    padding: var(--space-3) var(--space-4) var(--space-2);
+  }
+
+  &__title {
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-semibold);
+    margin: 0;
+  }
+
+  &__actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
+  &__panel {
+    display: grid;
+    gap: var(--space-2);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0 var(--space-4) var(--space-3);
+
+    @media (max-width: 720px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  &__chart {
+    border-top: 1px solid var(--border-subtle);
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+  }
+
+  &__chart-head {
+    align-items: center;
+    display: flex;
+    gap: var(--space-3);
+    justify-content: space-between;
+    margin-bottom: var(--space-2);
+  }
+
+  &__chart-title {
+    font-weight: var(--font-weight-medium);
+  }
+
+  &__chart-measure {
+    max-width: 240px;
+  }
+
+  &__chart-note,
+  &__note {
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
+    margin: 0;
+  }
+
+  &__note {
+    padding: var(--space-2) var(--space-4);
+  }
+
+  &__body {
+    border-top: 1px solid var(--border-subtle);
+    min-height: 0;
+    position: relative;
+  }
+
+  &.is-loading &__scroll {
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
+  &__message {
+    align-items: center;
+    color: var(--text-secondary);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    justify-content: center;
+    min-height: 180px;
+    padding: var(--space-6);
+    text-align: center;
+
+    p {
+      margin: 0;
+    }
+  }
+
+  // ── table ──────────────────────────────────────────────────────────────────
+  &__scroll {
+    max-height: 560px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    position: relative;
+  }
+
+  &__sizer {
+    outline: none;
+    position: relative;
+  }
+
+  // A row wrapper for assistive technology only: its cells place themselves.
+  &__group {
+    display: contents;
+  }
+
+  &__column-strip {
+    background: var(--grid-header-bg, var(--surface-subtle));
+    position: sticky;
+    top: 0;
+    z-index: 3;
+  }
+
+  &__row-strip {
+    background: var(--surface-card);
+    left: 0;
+    position: sticky;
+    z-index: 2;
+  }
+
+  &__corner {
+    background: var(--grid-header-bg, var(--surface-subtle));
+    border-bottom: 1px solid var(--border-color);
+    border-right: 1px solid var(--border-color);
+    box-sizing: border-box;
+    left: 0;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+
+  &__corner-label {
+    align-items: center;
+    bottom: 0;
+    box-sizing: border-box;
+    color: var(--text-secondary);
+    display: flex;
+    font-weight: var(--font-weight-medium);
+    height: var(--nb-pivot-row-height);
+    padding: 0 var(--space-3);
+    position: absolute;
+  }
+
+  &__header {
+    background: var(--grid-header-bg, var(--surface-subtle));
+    border-bottom: 1px solid var(--border-subtle);
+    border-right: 1px solid var(--border-subtle);
+    box-sizing: border-box;
+    color: var(--text-primary);
+    font-weight: var(--font-weight-medium);
+    // `clip`, not `hidden`: a hidden box would become the scroll container its sticky label
+    // measures against, and the label would stop following the grid's scroll.
+    overflow: clip;
+    position: absolute;
+
+    &--row {
+      background: var(--surface-card);
+    }
+
+    &.is-total {
+      background: var(--surface-subtle);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    &.is-measure {
+      color: var(--text-secondary);
+      font-weight: var(--font-weight-regular);
+    }
+
+    &.is-leaf {
+      text-align: right;
+    }
+  }
+
+  // The label follows the scroll, so a header spanning many lines never shows up blank.
+  &__label {
+    align-items: center;
+    box-sizing: border-box;
+    display: inline-flex;
+    gap: var(--space-1);
+    height: var(--nb-pivot-row-height);
+    max-width: 100%;
+    padding: 0 var(--space-3);
+    position: sticky;
+    vertical-align: top;
+  }
+
+  &__toggle {
+    appearance: none;
+    background: none;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    margin: 0;
+    text-align: left;
+
+    &:hover {
+      color: var(--accent-color);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--focus-ring-color, var(--accent-color));
+      outline-offset: -2px;
+    }
+  }
+
+  &__header--column &__label {
+    left: var(--nb-pivot-header-width);
+  }
+
+  &__header--row &__label {
+    top: var(--nb-pivot-header-height);
+  }
+
+  &__resizer {
+    bottom: 0;
+    cursor: col-resize;
+    position: absolute;
+    right: 0;
+    top: 0;
+    touch-action: none;
+    width: 9px;
+    z-index: 1;
+
+    &::after {
+      background: transparent;
+      bottom: 4px;
+      content: '';
+      position: absolute;
+      right: 0;
+      top: 4px;
+      width: 3px;
+    }
+
+    &:hover::after,
+    &:active::after {
+      background: var(--accent-color);
+    }
+
+    &:focus-visible {
+      outline: none;
+
+      &::after {
+        background: var(--focus-ring-color, var(--accent-color));
+      }
+    }
+  }
+
+  &__caret {
+    color: var(--text-secondary);
+    flex: none;
+    font-size: 12px;
+    width: 12px;
+  }
+
+  &__text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__scroll--wrap &__text {
+    white-space: normal;
+  }
+
+  &__data {
+    position: absolute;
+  }
+
+  &__row {
+    left: 0;
+    position: absolute;
+
+    &:hover .nb-pivot__cell {
+      background: var(--grid-row-hover-bg, var(--surface-2));
+    }
+  }
+
+  &__cell {
+    align-items: center;
+    background: var(--surface-card);
+    border-bottom: 1px solid var(--border-subtle);
+    border-right: 1px solid var(--border-subtle);
+    box-sizing: border-box;
+    display: flex;
+    font-variant-numeric: tabular-nums;
+    height: 100%;
+    justify-content: flex-end;
+    overflow: hidden;
+    padding: 0 var(--space-3);
+    position: absolute;
+    top: 0;
+    white-space: nowrap;
+
+    &.is-total {
+      background: var(--surface-subtle);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    &.is-negative {
+      color: var(--error-color);
+    }
+  }
+
+  &__sizer:focus-visible &__cell.is-active {
+    outline: 2px solid var(--focus-ring-color, var(--accent-color));
+    outline-offset: -2px;
+  }
+}
+
+// ── areas and field chips ─────────────────────────────────────────────────────
+.nb-pivot-zone {
+  align-items: center;
+  background: var(--surface-subtle);
+  border: 1px dashed transparent;
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-height: 40px;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+
+  &__label {
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: 0.02em;
+    margin-right: var(--space-1);
+    text-transform: uppercase;
+  }
+
+  &__hint {
+    color: var(--text-tertiary);
+    font-size: var(--font-size-xs);
+  }
+
+  &.is-target {
+    border-color: var(--border-color);
+  }
+
+  &.is-over {
+    background: var(--accent-subtle);
+    border-color: var(--accent-color);
+  }
+
+  &--box {
+    align-content: flex-start;
+    align-items: flex-start;
+    min-height: 96px;
+    padding: var(--space-2);
+
+    .nb-pivot-zone__label {
+      flex-basis: 100%;
+    }
+  }
+}
+
+.nb-pivot-chip {
+  align-items: center;
+  background: var(--surface-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 28px;
+
+  &[draggable='true'] {
+    cursor: grab;
+  }
+
+  &.is-dragging {
+    opacity: 0.45;
+  }
+
+  &.is-filtered {
+    border-color: var(--accent-color);
+  }
+
+  &__main {
+    align-items: center;
+    appearance: none;
+    background: none;
+    border: 0;
+    color: inherit;
+    cursor: inherit;
+    display: inline-flex;
+    font: inherit;
+    gap: var(--space-1);
+    min-width: 0;
+    padding: 0 var(--space-1) 0 var(--space-2);
+  }
+
+  button#{&}__main {
+    cursor: pointer;
+  }
+
+  &__caption {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__note {
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
+  }
+
+  &__icon {
+    align-items: center;
+    appearance: none;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    cursor: pointer;
+    display: inline-flex;
+    flex: none;
+    height: 26px;
+    justify-content: center;
+    padding: 0;
+    width: 24px;
+
+    &:hover {
+      background: var(--surface-2);
+      color: var(--text-primary);
+    }
+
+    &[aria-pressed='true'] {
+      color: var(--accent-color);
+    }
+  }
+
+  &__main:focus-visible,
+  &__icon:focus-visible {
+    outline: 2px solid var(--focus-ring-color, var(--accent-color));
+    outline-offset: -1px;
+  }
+}
+
+// ── menu ──────────────────────────────────────────────────────────────────────
+.nb-pivot-menu {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  max-height: min(70vh, 520px);
+  min-width: 210px;
+  outline: none;
+  overflow-y: auto;
+  padding: var(--space-1);
+  position: fixed;
+  z-index: var(--z-toast, 3000);
+
+  &__heading {
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+    padding: var(--space-2) 10px var(--space-1);
+
+    &--line {
+      border-top: 1px solid var(--border-subtle);
+      margin-top: var(--space-1);
+    }
+  }
+
+  &__item {
+    align-items: center;
+    appearance: none;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-md);
+    color: inherit;
+    cursor: pointer;
+    display: flex;
+    font: inherit;
+    gap: var(--space-2);
+    min-height: 32px;
+    padding: 0 10px;
+    text-align: left;
+    width: 100%;
+
+    &--line {
+      border-top: 1px solid var(--border-subtle);
+      border-top-left-radius: 0;
+      border-top-right-radius: 0;
+      margin-top: var(--space-1);
+    }
+
+    &:hover:not(:disabled),
+    &:focus-visible {
+      background: var(--surface-2);
+      outline: none;
+    }
+
+    &:disabled {
+      color: var(--text-disabled);
+      cursor: default;
+    }
+  }
+
+  &__check {
+    flex: none;
+    visibility: hidden;
+    width: 14px;
+
+    &.is-on {
+      color: var(--accent-color);
+      visibility: visible;
+    }
+  }
+}
+
+// ── header filter, drill-down ─────────────────────────────────────────────────
+.nb-pivot-filter {
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  &__all {
+    border-bottom: 1px solid var(--border-subtle);
+    padding-bottom: var(--space-2);
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    list-style: none;
+    margin: 0;
+    max-height: 320px;
+    overflow-y: auto;
+    padding: 0;
+  }
+
+  &__note {
+    color: var(--text-secondary);
+    margin: 0;
+  }
+
+  &__loading {
+    display: flex;
+    justify-content: center;
+    padding: var(--space-6);
+  }
+}
+
+.nb-pivot-drill {
+  &__count {
+    color: var(--text-secondary);
+    margin-right: auto;
+  }
+
+  &__scroll {
+    max-height: 60vh;
+    overflow: auto;
+  }
+
+  &__table {
+    border-collapse: collapse;
+    font-size: var(--font-size-sm);
+    width: 100%;
+
+    th,
+    td {
+      border-bottom: 1px solid var(--border-subtle);
+      padding: var(--space-2) var(--space-3);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+      font-weight: var(--font-weight-medium);
+      position: sticky;
+      top: 0;
+    }
+
+    .is-right {
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+  }
+}
+
+// ── saved views ───────────────────────────────────────────────────────────────
+.nb-pivot-views {
+  &__save {
+    display: flex;
+    gap: var(--space-2);
+
+    > :first-child {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  &__hint {
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
+    margin: var(--space-1) 0 var(--space-4);
+  }
+
+  &__title {
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+    margin: 0 0 var(--space-1);
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    list-style: none;
+    margin: 0;
+    max-height: 280px;
+    overflow-y: auto;
+    padding: 0;
+
+    li {
+      align-items: center;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      gap: var(--space-2);
+    }
+  }
+
+  &__open {
+    appearance: none;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    cursor: pointer;
+    flex: 1;
+    font: inherit;
+    min-width: 0;
+    overflow: hidden;
+    padding: var(--space-2);
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &:hover {
+      background: var(--surface-subtle);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--focus-ring-color, var(--accent-color));
+      outline-offset: -2px;
+    }
+  }
+}
+
+// ── field chooser ─────────────────────────────────────────────────────────────
+.nb-pivot-chooser {
+  &__body {
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+
+    @media (max-width: 720px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  &__fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  &__list {
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    max-height: 360px;
+    overflow-y: auto;
+    padding: var(--space-1);
+  }
+
+  &__group-title {
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+    padding: var(--space-2) var(--space-2) var(--space-1);
+  }
+
+  &__field {
+    align-items: center;
+    border-radius: var(--radius-sm);
+    display: flex;
+    gap: var(--space-2);
+    justify-content: space-between;
+    padding: 2px var(--space-2);
+
+    &:hover {
+      background: var(--surface-subtle);
+    }
+
+    &.is-dragging {
+      opacity: 0.45;
+    }
+
+    > :first-child {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  &__where {
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
+  }
+
+  &__areas {
+    align-content: start;
+    display: grid;
+    gap: var(--space-2);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media print {
+  .nb-pivot {
+    border: 0;
+
+    &__toolbar,
+    &__panel {
+      display: none;
+    }
+
+    &__scroll {
+      max-height: none !important;
+      overflow: visible;
+    }
+  }
+}

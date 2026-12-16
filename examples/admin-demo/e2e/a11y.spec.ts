@@ -42,6 +42,7 @@ function report(violations: Awaited<ReturnType<typeof scan>>['violations']): str
 const ROUTES = [
   { path: '/dashboard', name: 'dashboard', ready: 'main' },
   { path: '/showcase', name: 'UI showcase', ready: 'main' },
+  { path: '/pivot', name: 'pivot grid', ready: '[role="grid"] [role="gridcell"]' },
   { path: '/fieldtypes', name: 'field types grid', ready: 'table, [role="grid"]' },
   { path: '/users', name: 'native CRUD grid', ready: 'table, [role="grid"]' },
 ];

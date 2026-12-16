@@ -75,6 +75,38 @@ describe('useGridExport', () => {
     expect(result.current.isExporting).toBe(false);
   });
 
+  it('names the row limit when the server refuses the export as too large', async () => {
+    const tooLarge = Object.assign(new Error('Payload Too Large'), { status: 413 });
+    const source = {
+      load: vi.fn(),
+      export: vi.fn().mockRejectedValue(tooLarge),
+    } as unknown as ResourceStore;
+
+    const { result } = renderHook(() => useGridExport({ source, ...baseProps }));
+    expect(result.current.exportErrorKey).toBeNull();
+
+    await act(async () => {
+      await result.current.runExport();
+    });
+
+    await waitFor(() => expect(result.current.exportErrorKey).toBe('grid.exportTooLarge'));
+  });
+
+  it('keeps the generic message for any other failure', async () => {
+    const source = {
+      load: vi.fn(),
+      export: vi.fn().mockRejectedValue(Object.assign(new Error('boom'), { status: 500 })),
+    } as unknown as ResourceStore;
+
+    const { result } = renderHook(() => useGridExport({ source, ...baseProps }));
+
+    await act(async () => {
+      await result.current.runExport();
+    });
+
+    await waitFor(() => expect(result.current.exportErrorKey).toBe('grid.exportError'));
+  });
+
   it('is a no-op when the store cannot export', async () => {
     const source = { load: vi.fn() } as unknown as ResourceStore;
     const { result } = renderHook(() => useGridExport({ source, ...baseProps }));

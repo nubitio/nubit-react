@@ -14,6 +14,17 @@ interface GridExportOptions {
   search?: GridSearchQuery;
 }
 
+/**
+ * Which message a failed export deserves. The server refuses an export past its row limit with
+ * 413 Payload Too Large: retrying that cannot work, narrowing the list can, so it gets its own
+ * message. Anything else stays the generic one.
+ */
+export function exportErrorKey(error: unknown): 'grid.exportTooLarge' | 'grid.exportError' {
+  const status =
+    typeof error === 'object' && error !== null ? (error as { status?: unknown }).status : null;
+  return status === 413 ? 'grid.exportTooLarge' : 'grid.exportError';
+}
+
 /** Downloads every row matching the grid's current filters/sort (not just the current page). */
 export function useGridExport({
   source,
@@ -56,6 +67,7 @@ export function useGridExport({
   return {
     isExporting,
     exportError,
+    exportErrorKey: exportError === null ? null : exportErrorKey(exportError),
     clearExportError,
     runExport,
     canExport: Boolean(source.export),

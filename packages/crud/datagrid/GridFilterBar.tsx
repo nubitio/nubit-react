@@ -3,6 +3,7 @@ import { useCoreTranslation } from '@nubitio/core';
 import type { DataRecord } from '@nubitio/core';
 import type { Field } from '../field/Field';
 import { getFilterOperatorLabel } from '../field/registry/filterHelpers';
+import { splitBetweenValue } from '../field/registry/shared';
 import { fieldKeyValue, fieldTextValue } from '../form/fieldOptionSource';
 import type { DataGridViewOptions } from './DataGridViewOptions';
 import { GridQuickFilters } from './GridQuickFilters';
@@ -178,7 +179,9 @@ export function GridFilterBar({
                   const label =
                     choice?.text ??
                     (remote && fieldTextValue(field, remote)) ??
-                    value.replace('|', ' – ');
+                    (filterOperators[name] === 'between'
+                      ? splitBetweenValue(value).join(' – ')
+                      : value);
                   return (
                     <Button key={name} size="sm" variant="ghost" onClick={() => clearFilter(field)}>
                       {field.label}:{' '}

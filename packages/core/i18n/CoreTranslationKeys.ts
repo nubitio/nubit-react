@@ -56,6 +56,7 @@ export interface CoreTranslationKeys {
   'grid.buttonView': string;
   'grid.buttonExport': string;
   'grid.exportError': string;
+  'grid.exportTooLarge': string;
   'grid.rowsPerPage': string;
   'grid.recordRange': string;
   'grid.noRecordCount': string;

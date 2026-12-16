@@ -187,14 +187,15 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
     onContentReady: notifyContentReady,
   });
 
-  const { isExporting, runExport, canExport, exportError, clearExportError } = useGridExport({
-    source,
-    fields: options.fields,
-    filters,
-    filterOperators,
-    sort,
-    search,
-  });
+  const { isExporting, runExport, canExport, exportError, exportErrorKey, clearExportError } =
+    useGridExport({
+      source,
+      fields: options.fields,
+      filters,
+      filterOperators,
+      sort,
+      search,
+    });
 
   const notifySelectionChanged = useCallback(
     (nextRows: DataRecord[]) => {
@@ -502,7 +503,7 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
   // A failed export reuses the grid's own error row rather than inventing a
   // second surface; a caller-supplied errorMessage still wins, since it is
   // about the data the user is looking at.
-  const errorRowMessage = options.errorMessage || (exportError ? t('grid.exportError') : null);
+  const errorRowMessage = options.errorMessage || (exportErrorKey ? t(exportErrorKey) : null);
   const dismissErrorRow = options.errorMessage
     ? options.onDismissError
     : exportError

@@ -80,6 +80,7 @@ export interface CoreTranslationKeys {
   'grid.filterTo': string;
   'grid.sortColumn': string;
   'grid.filters': string;
+  'grid.showFilterRow': string;
   'grid.activeFilters': string;
   'grid.sortBy': string;
   'grid.sortNone': string;

@@ -152,6 +152,12 @@ export type { ValidationRule } from './field/ValidationRule';
 // ── Views ─────────────────────────────────────────────────────────────────────
 export { NativeDataGridView as DataGridView } from './datagrid/NativeDataGridView';
 export { DATA_GRID_EVENTS } from './datagrid/DataGridEvents';
+export {
+  GridPreferencesProvider,
+  useGridPreferences,
+  resolveHeaderFilterRow,
+} from './datagrid/GridPreferences';
+export type { GridPreferences } from './datagrid/GridPreferences';
 export { CrudDialogView as DialogView } from './dialog/CrudDialogView';
 export type { CrudDialogViewEvents, CrudDialogViewOptions } from './dialog/CrudDialogView';
 export { CrudDrawerView as DrawerView } from './view/CrudDrawerView';

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { AppDialog, AppDropdown, Button, IconButton } from '@nubitio/ui';
+import { AppDialog, AppDropdown, Button, IconButton, Toggle } from '@nubitio/ui';
 import { useCoreTranslation } from '@nubitio/core';
 import type { DataRecord } from '@nubitio/core';
 import type { Field } from '../field/Field';
@@ -17,6 +17,8 @@ interface GridFilterSheetProps {
   activeFilterCount: number;
   onClearFilters: () => void;
   beforeToolbar?: () => ReactNode;
+  /** The switch for the filter row under the column headers, when the person may change it. */
+  filterRow?: { checked: boolean; onChange: (checked: boolean) => void };
 }
 
 /** Filters and sorting in a dialog: the only filter surface on mobile and in card view. */
@@ -30,6 +32,7 @@ export function GridFilterSheet({
   activeFilterCount,
   onClearFilters,
   beforeToolbar,
+  filterRow,
 }: GridFilterSheetProps) {
   const { t } = useCoreTranslation();
   const { sort, sortBy, toggleSortDirection } = query;
@@ -89,6 +92,16 @@ export function GridFilterSheet({
           <GridFilterCell field={field} query={query} remoteOptions={remoteOptions[field.name]} />
         </div>
       ))}
+      {filterRow && (
+        <div className="nb-datagrid__sheet-field nb-datagrid__sheet-filter-row">
+          <Toggle
+            checked={filterRow.checked}
+            onChange={filterRow.onChange}
+            label={t('grid.showFilterRow')}
+            size="sm"
+          />
+        </div>
+      )}
     </AppDialog>
   );
 }

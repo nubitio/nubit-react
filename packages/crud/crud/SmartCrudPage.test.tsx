@@ -34,6 +34,7 @@ import { RestAdapter } from '../adapter/RestAdapter';
 import { ResourceStoreProvider, type ResourceStore } from '../data/ResourceStore';
 import { identityField, textField } from '../field/FieldBuilders';
 import type { FormHandle } from '../form/FormHandle';
+import { GridPreferencesProvider, type GridPreferences } from '../datagrid/GridPreferences';
 
 // ── i18n bootstrap (react-i18next requires an initialized instance) ────────────
 beforeAll(() => {
@@ -122,6 +123,7 @@ function renderPage(
   http: HttpMock,
   loadSpy: ReturnType<typeof vi.fn>,
   resourceUnderTest: typeof resource = resource,
+  preferences: GridPreferences = {},
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -129,18 +131,20 @@ function renderPage(
       <CoreHttpProvider client={http.client}>
         <CoreRuntimeProvider runtime={runtime}>
           <ResourceStoreProvider factory={() => makeStore(loadSpy)}>
-            <MemoryRouter initialEntries={[entry]}>
-              <Routes>
-                <Route
-                  path="/:id"
-                  element={<SmartCrudPage resource={resourceUnderTest} formRef={formRef} />}
-                />
-                <Route
-                  path="/"
-                  element={<SmartCrudPage resource={resourceUnderTest} formRef={formRef} />}
-                />
-              </Routes>
-            </MemoryRouter>
+            <GridPreferencesProvider value={preferences}>
+              <MemoryRouter initialEntries={[entry]}>
+                <Routes>
+                  <Route
+                    path="/:id"
+                    element={<SmartCrudPage resource={resourceUnderTest} formRef={formRef} />}
+                  />
+                  <Route
+                    path="/"
+                    element={<SmartCrudPage resource={resourceUnderTest} formRef={formRef} />}
+                  />
+                </Routes>
+              </MemoryRouter>
+            </GridPreferencesProvider>
           </ResourceStoreProvider>
         </CoreRuntimeProvider>
       </CoreHttpProvider>
@@ -171,6 +175,21 @@ describe('CRUD engine ↔ RestAdapter wiring', () => {
 
     expect(await screen.findByRole('textbox', { name: 'Filter Name' })).not.toBeNull();
     expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+
+  it('hides the column filter row when the person prefers, and lets them turn it back on', async () => {
+    const onFilterRowChange = vi.fn();
+    renderPage('/', createRef<FormHandle>(), http, loadSpy, resource, {
+      filterRow: false,
+      onFilterRowChange,
+    });
+
+    await screen.findByText('Laptop');
+    expect(screen.queryByRole('textbox', { name: 'Filter Name' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    const toggle = await screen.findByLabelText('Filters in the table columns');
+    fireEvent.click(toggle);
+    expect(onFilterRowChange).toHaveBeenCalledWith(true);
   });
 
   it('says the record range once, in the pager, not again under a page heading', async () => {

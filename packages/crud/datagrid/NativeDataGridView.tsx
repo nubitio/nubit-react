@@ -40,6 +40,7 @@ import { useGridHandle } from './useGridHandle';
 import { GridToolbarView } from './GridToolbarView';
 import { GridFilterBar } from './GridFilterBar';
 import { GridFilterSheet } from './GridFilterSheet';
+import { resolveHeaderFilterRow, useGridPreferences } from './GridPreferences';
 import { GridTreeList } from './GridTreeList';
 import { GridCards, GridCardSummary } from './GridCards';
 import { GridTableHead } from './GridTableHead';
@@ -49,6 +50,7 @@ import { GridRowMenu, type OpenRowMenu } from './GridRowMenu';
 
 export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((options, ref) => {
   const { t } = useCoreTranslation();
+  const gridPreferences = useGridPreferences();
   const httpClient = useCoreHttpClient();
   const resourceStoreFactory = useResourceStoreFactory();
   const toolbarPermissions = useSmartCrudRoles();
@@ -492,7 +494,20 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
   // where it adds something: preset chips, the mobile sheet, active filters to clear, or grids
   // without a header row.
   const hasFilterPresets = (options.filterPresets?.length ?? 0) > 0;
-  const showFiltersButton = !(options.filterRow ?? true) || isMobile || hasFilterPresets;
+  // The person may hide the header row (their preference); the sheet then is where they filter. When they can
+  // switch it, the button stays, since the switch lives in the sheet.
+  const headerFilterRow = resolveHeaderFilterRow(options.filterRow, gridPreferences);
+  const canSwitchFilterRow =
+    options.filterRow !== false && !!gridPreferences.onFilterRowChange && !isMobile && !showCards;
+  // A desktop table without the header row (or whose row the person may switch) filters from the sheet, so
+  // it gets the Filters button even when the resource configured no shortcut bar.
+  const filtersButtonOnItsOwn =
+    !isMobile &&
+    !showCards &&
+    filterableFields.length > 0 &&
+    ((!headerFilterRow && options.filterRow !== false) || canSwitchFilterRow);
+  const showFiltersButton =
+    !headerFilterRow || isMobile || hasFilterPresets || filtersButtonOnItsOwn;
   const showShortcutBar = showFiltersButton || activeFilterCount > 0;
   const isFullMode = options.mode === 'full' || !options.mode;
   // On full-mode mobile grids the primary "New" action becomes a FAB so the
@@ -592,6 +607,7 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
             quickFilterColumns={quickFilterColumns}
             showShortcutBar={showShortcutBar}
             showFiltersButton={showFiltersButton}
+            filtersButtonOnItsOwn={filtersButtonOnItsOwn}
             activeFilterCount={activeFilterCount}
             onOpenFilters={openFilterSheet}
             onClearFilters={clearFilters}
@@ -663,7 +679,7 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
                   resolvedColWidths={resolvedColWidths}
                   query={query}
                   remoteOptions={filterRemoteOptions}
-                  filterRow={options.filterRow ?? true}
+                  filterRow={headerFilterRow}
                   hasDetail={hasDetail}
                   hasCheckbox={hasCheckbox}
                   hasRowActions={hasRowActions}
@@ -810,6 +826,11 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
             activeFilterCount={activeFilterCount}
             onClearFilters={clearFilters}
             beforeToolbar={options.beforeToolbar}
+            filterRow={
+              canSwitchFilterRow && gridPreferences.onFilterRowChange
+                ? { checked: headerFilterRow, onChange: gridPreferences.onFilterRowChange }
+                : undefined
+            }
           />
         </div>
       </div>

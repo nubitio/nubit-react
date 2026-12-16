@@ -31,6 +31,8 @@ interface GridFilterBarProps {
   /** Shows the row with preset chips, the filters button and the active filters. */
   showShortcutBar: boolean;
   showFiltersButton: boolean;
+  /** Show the bar with the Filters button even when the resource configured no shortcut fields. */
+  filtersButtonOnItsOwn?: boolean;
   activeFilterCount: number;
   onOpenFilters: () => void;
   onClearFilters: () => void;
@@ -46,6 +48,7 @@ export function GridFilterBar({
   quickFilterColumns,
   showShortcutBar,
   showFiltersButton,
+  filtersButtonOnItsOwn = false,
   activeFilterCount,
   onOpenFilters,
   onClearFilters,
@@ -122,7 +125,7 @@ export function GridFilterBar({
           />
         </div>
       )}
-      {options.filterToolbarFields && showShortcutBar && (
+      {(options.filterToolbarFields || filtersButtonOnItsOwn) && showShortcutBar && (
         <div className="nb-datagrid__filter-tools">
           <div
             className="nb-datagrid__filter-shortcuts"

@@ -32,3 +32,11 @@ export function resolveInlineEditToolbar(
     revert: inlineEditToolbar.revert !== false,
   };
 }
+
+/** A copy of the set with the key added when absent and removed when present. */
+export function toggleSetKey<T>(current: Set<T>, key: T): Set<T> {
+  const next = new Set(current);
+  if (next.has(key)) next.delete(key);
+  else next.add(key);
+  return next;
+}

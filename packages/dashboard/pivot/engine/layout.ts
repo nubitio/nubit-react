@@ -40,6 +40,8 @@ export interface AxisOptions {
   /** Fields on this axis. */
   fieldCount: number;
   isExpanded: (node: HeaderNode) => boolean;
+  /** Whether a header can open. Defaults to "it has children"; a lazy source knows before loading. */
+  canExpand?: (node: HeaderNode) => boolean;
   /** Whether headers of a level (1-based) get a subtotal line. */
   showTotals: (level: number) => boolean;
   showGrandTotal: boolean;
@@ -75,6 +77,7 @@ interface GroupHeader {
 export function buildAxis(root: HeaderNode, options: AxisOptions): AxisLayout {
   const groups: Group[] = [];
   const headers: GroupHeader[] = [];
+  const canExpand = options.canExpand ?? ((node: HeaderNode) => node.children.length > 0);
   let deepest = 1;
 
   const grandTotal = () => {
@@ -93,8 +96,8 @@ export function buildAxis(root: HeaderNode, options: AxisOptions): AxisLayout {
   };
 
   const visitTree = (node: HeaderNode) => {
-    const expandable = node.children.length > 0;
-    const expanded = expandable && options.isExpanded(node);
+    const expandable = canExpand(node);
+    const expanded = node.children.length > 0 && options.isExpanded(node);
     headers.push({
       node,
       kind: 'value',
@@ -112,8 +115,9 @@ export function buildAxis(root: HeaderNode, options: AxisOptions): AxisLayout {
 
   const visit = (node: HeaderNode) => {
     deepest = Math.max(deepest, node.level);
-    const expandable = node.children.length > 0;
-    const expanded = expandable && options.isExpanded(node);
+    const expandable = canExpand(node);
+    // A header whose children are still on their way stays closed until they arrive.
+    const expanded = node.children.length > 0 && options.isExpanded(node);
     const level = node.level - 1;
     if (!expanded) {
       headers.push({

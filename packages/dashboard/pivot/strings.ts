@@ -61,6 +61,15 @@ export interface PivotStrings {
   detailsCount: (shown: number, total: number) => string;
   chartTooManySeries: (shown: number, total: number) => string;
   rows: string;
+  resizeColumn: (column: string) => string;
+  views: string;
+  viewName: string;
+  saveView: string;
+  save: string;
+  savedViews: string;
+  noViews: string;
+  applyView: (name: string) => string;
+  deleteView: (name: string) => string;
 }
 
 export const EN_PIVOT_STRINGS: PivotStrings = {
@@ -145,6 +154,15 @@ export const EN_PIVOT_STRINGS: PivotStrings = {
     shown < total ? `Showing ${shown} of ${total} records` : `${total} records`,
   chartTooManySeries: (shown, total) => `Showing ${shown} of ${total} series`,
   rows: 'rows',
+  resizeColumn: (column) => `Width of ${column}. Arrow keys resize, double click resets`,
+  views: 'Views',
+  viewName: 'Name of the view',
+  saveView: 'Save the current layout',
+  save: 'Save',
+  savedViews: 'Saved views',
+  noViews: 'No saved views yet',
+  applyView: (name) => `Open ${name}`,
+  deleteView: (name) => `Delete ${name}`,
 };
 
 export const ES_PIVOT_STRINGS: PivotStrings = {
@@ -229,4 +247,13 @@ export const ES_PIVOT_STRINGS: PivotStrings = {
     shown < total ? `Se muestran ${shown} de ${total} registros` : `${total} registros`,
   chartTooManySeries: (shown, total) => `Se muestran ${shown} de ${total} series`,
   rows: 'filas',
+  resizeColumn: (column) => `Ancho de ${column}. Las flechas lo cambian, doble clic lo restablece`,
+  views: 'Vistas',
+  viewName: 'Nombre de la vista',
+  saveView: 'Guardar la disposición actual',
+  save: 'Guardar',
+  savedViews: 'Vistas guardadas',
+  noViews: 'Aún no hay vistas guardadas',
+  applyView: (name) => `Abrir ${name}`,
+  deleteView: (name) => `Eliminar ${name}`,
 };

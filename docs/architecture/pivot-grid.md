@@ -52,11 +52,21 @@ const fields: PivotField[] = [
 | See the rows behind a number  | Double click a cell, <kbd>Enter</kbd> on it, or its context menu            |
 | Export                        | **Export** → `.xlsx` (merged headers, frozen panes, real numbers) or `.csv` |
 | Chart                         | `chart` prop: rows are categories, columns are series, one value at a time  |
+| Resize a column               | Drag the right edge of its header; double click hands the width back        |
+| Save a layout                 | **Views** → name it; open it again from the same dialog                     |
 
 The arrow keys, <kbd>Home</kbd>, <kbd>End</kbd> and <kbd>Page Up</kbd>/<kbd>Down</kbd> move the active
-cell. The layout (fields, order, filters, expansion) is a serializable `PivotState`: keep it with
-`stateKey` (localStorage), or control it with `state` / `onStateChange` to store it per user on the
-server.
+cell. The layout (fields, order, filters, expansion, column widths) is a serializable `PivotState`:
+keep it with `stateKey` (localStorage), or control it with `state` / `onStateChange` to store it per
+user on the server.
+
+**Column widths.** A width set by hand applies to every column of that value (all the _Sales_
+columns), or to one row header column; the grip is also a keyboard control (arrow keys).
+`allowColumnResizing={false}` removes the grips.
+
+**Views** are named `PivotState`s. With a `stateKey` they are kept next to it in localStorage; pass
+`views` and `onViewsChange` to keep them on the server (and share them), or `defaultViews` to ship
+a few ready-made ones. Saving under a name that exists replaces that view.
 
 ## Fields
 
@@ -128,6 +138,28 @@ Because the finest groups travel to the browser, keep high-cardinality fields (a
 a customer with tens of thousands of values) out of a pivot dataset or behind a filter: a pivot
 with 200,000 local rows opens in about half a second, but the number of groups is what the browser
 holds.
+
+### Level by level
+
+With thousands of customers or products in the rows, loading every group at once is the wrong
+trade. Set `lazy: true` on the source and the grid asks only for what is open:
+
+```ts
+const source: PivotDataSource = { lazy: true, load, drillDown };
+```
+
+- The first call groups by the first row field and the first column field only.
+- Opening a header asks for its children: `groupBy` goes one level deeper on that axis and
+  `query.conditions` pins the header (`[{ id: 'region', dataField: 'region', value: 'Lima' }]`).
+  The server must apply them as equality filters, with the same group values as above (`null`
+  means "is null").
+- With headers open on both axes there is one call per open row header and open column header
+  pair. Past 24 calls at once, and for **Expand all**, the grid asks once for everything instead
+  (a query without `conditions`, as a source that is not lazy would get).
+- What has been loaded is kept until the fields, values or filters change.
+
+Sorting by a number and the "difference from previous" modes work on what is loaded, which is
+always every header that is on screen.
 
 ## Building your own view
 

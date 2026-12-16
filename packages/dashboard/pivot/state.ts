@@ -12,6 +12,7 @@ import type {
   PivotState,
   PivotSummaryType,
   PivotValue,
+  PivotView,
 } from './types';
 
 export const EMPTY_PIVOT_STATE: PivotState = { fields: {}, rowExpansion: {}, columnExpansion: {} };
@@ -282,6 +283,7 @@ export function readStoredState(key: string): PivotState | null {
       fields: parsed.fields ?? {},
       rowExpansion: parsed.rowExpansion ?? {},
       columnExpansion: parsed.columnExpansion ?? {},
+      ...(parsed.columnWidths ? { columnWidths: parsed.columnWidths } : null),
     };
   } catch {
     return null;
@@ -293,5 +295,38 @@ export function writeStoredState(key: string, state: PivotState): void {
     globalThis.localStorage?.setItem(key, JSON.stringify(state));
   } catch {
     // Storage full or blocked: the grid still works, it just forgets.
+  }
+}
+
+/** Sets the width of a column by hand, or hands it back to the grid with `null`. */
+export function setColumnWidth(state: PivotState, key: string, width: number | null): PivotState {
+  const columnWidths = { ...state.columnWidths };
+  if (width === null) delete columnWidths[key];
+  else columnWidths[key] = Math.round(width);
+  return { ...state, columnWidths };
+}
+
+export function readStoredViews(key: string): PivotView[] {
+  try {
+    const parsed = JSON.parse(globalThis.localStorage?.getItem(key) ?? '[]') as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (view): view is PivotView =>
+        typeof view === 'object' &&
+        view !== null &&
+        typeof (view as PivotView).id === 'string' &&
+        typeof (view as PivotView).name === 'string' &&
+        typeof (view as PivotView).state === 'object',
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function writeStoredViews(key: string, views: PivotView[]): void {
+  try {
+    globalThis.localStorage?.setItem(key, JSON.stringify(views));
+  } catch {
+    // Storage full or blocked: the views live until the page is closed.
   }
 }

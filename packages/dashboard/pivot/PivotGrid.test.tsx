@@ -34,17 +34,19 @@ const cellTexts = () =>
     .map((row) => within(row).queryAllByRole('gridcell'))
     .filter((cells) => cells.length > 0)
     .map((cells) => cells.map((cell) => cell.textContent));
+/** The headers above the numbers; the corner captions label the row header columns instead. */
+const columnHeaders = () =>
+  screen
+    .getAllByRole('columnheader')
+    .filter((header) => !header.classList.contains('nb-pivot__corner-label'))
+    .map((header) => header.textContent);
 const rowHeaders = () => screen.getAllByRole('rowheader').map((header) => header.textContent);
 
 describe('PivotGrid', () => {
   it('shows headers, numbers and totals', () => {
     render(<PivotGrid title="Sales" fields={FIELDS} dataSource={SALES} />);
     expect(rowHeaders()).toEqual(['North', 'South', 'Grand total']);
-    expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
-      '2026',
-      '2027',
-      'Grand total',
-    ]);
+    expect(columnHeaders()).toEqual(['2026', '2027', 'Grand total']);
     expect(cellTexts()).toEqual([
       ['150', '', '150'],
       ['300', '400', '700'],
@@ -117,9 +119,7 @@ describe('PivotGrid', () => {
     render(<PivotGrid fields={FIELDS} dataSource={SALES} />);
     fireEvent.click(screen.getByRole('button', { name: 'Options of Year' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Move to Rows' }));
-    expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
-      'Grand total',
-    ]);
+    expect(columnHeaders()).toEqual(['Grand total']);
   });
 
   it('shows the rows behind a cell on double click', async () => {
@@ -208,6 +208,210 @@ describe('PivotGrid', () => {
     // No drill-down without a source that can answer it.
     fireEvent.doubleClick(screen.getAllByRole('gridcell')[0]!);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('lazy source', () => {
+  /** Answers like a server would: GROUP BY the asked fields, WHERE the conditions hold. */
+  function lazySource() {
+    const load = vi.fn<PivotDataSource['load']>(async (query) => {
+      const groups = new Map<string, { keys: (string | number)[]; sum: number }>();
+      for (const row of SALES) {
+        if (query.conditions?.some((condition) => row[condition.dataField!] !== condition.value)) {
+          continue;
+        }
+        const keys = query.groupBy.map((spec) => row[spec.dataField!] as string | number);
+        const key = JSON.stringify(keys);
+        const group = groups.get(key) ?? { keys, sum: 0 };
+        group.sum += row.amount as number;
+        groups.set(key, group);
+      }
+      return [...groups.values()].map((group) => ({ keys: group.keys, values: [group.sum] }));
+    });
+    return { load, lazy: true } satisfies PivotDataSource;
+  }
+  const asked = (source: ReturnType<typeof lazySource>) =>
+    source.load.mock.calls.map(([query]) => [
+      query.groupBy.map((spec) => spec.id).join(','),
+      (query.conditions ?? []).map((condition) => `${condition.id}=${condition.value}`).join(','),
+    ]);
+
+  it('asks for the top level first and for the children of a header when it opens', async () => {
+    const source = lazySource();
+    render(<PivotGrid fields={FIELDS} dataSource={source} />);
+    await waitFor(() => expect(rowHeaders()).toEqual(['North', 'South', 'Grand total']));
+    expect(asked(source)).toEqual([['region,year', '']]);
+    expect(cellTexts()).toEqual([
+      ['150', '', '150'],
+      ['300', '400', '700'],
+      ['450', '400', '850'],
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Expand South' }));
+    await waitFor(() => expect(rowHeaders()).toContain('Cusco'));
+    expect(asked(source)[1]).toEqual(['region,city,year', 'region=South']);
+    expect(rowHeaders()).toEqual(['North', 'South', 'Cusco', 'South total', 'Grand total']);
+    expect(cellTexts()[1]).toEqual(['300', '400', '700']);
+    // What is already loaded is not asked again.
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse South' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Expand South' }));
+    await waitFor(() => expect(rowHeaders()).toContain('Cusco'));
+    expect(source.load).toHaveBeenCalledTimes(2);
+  });
+
+  it('loads everything once to expand all', async () => {
+    const source = lazySource();
+    render(<PivotGrid fields={FIELDS} dataSource={source} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Expand all' }));
+    await waitFor(() => expect(rowHeaders()).toContain('Piura'));
+    expect(asked(source)).toEqual([
+      ['region,year', ''],
+      ['region,city,year', ''],
+    ]);
+    expect(screen.getByRole('button', { name: 'Collapse all' })).toBeTruthy();
+    expect(cellTexts().at(-1)).toEqual(['450', '400', '850']);
+  });
+
+  it('opens the headers a saved layout had open', async () => {
+    const source = lazySource();
+    render(
+      <PivotGrid
+        fields={FIELDS}
+        dataSource={source}
+        defaultState={{ fields: {}, rowExpansion: { '["North"]': true }, columnExpansion: {} }}
+      />,
+    );
+    await waitFor(() => expect(rowHeaders()).toContain('Piura'));
+    expect(asked(source)).toEqual([
+      ['region,year', ''],
+      ['region,city,year', 'region=North'],
+    ]);
+  });
+
+  it('stops asking after a failure until the user retries', async () => {
+    const source = lazySource();
+    source.load.mockRejectedValueOnce(new Error('down'));
+    render(<PivotGrid fields={FIELDS} dataSource={source} />);
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(source.load).toHaveBeenCalledTimes(1);
+    fireEvent.click(retry);
+    await waitFor(() => expect(rowHeaders()).toEqual(['North', 'South', 'Grand total']));
+  });
+});
+
+describe('column widths', () => {
+  const widthOf = (name: string) =>
+    (screen.getByRole('columnheader', { name }) as HTMLElement).style.width;
+
+  it('resizes every column of a value with the keyboard and keeps the width', () => {
+    const { unmount } = render(<PivotGrid fields={FIELDS} dataSource={SALES} stateKey="widths" />);
+    const before = widthOf('2027');
+    const grips = screen.getAllByRole('separator', { name: /^Width of/ });
+    const grip = grips.find((node) => node.getAttribute('aria-label')?.includes('Grand total'))!;
+    const from = Number(grip.getAttribute('aria-valuenow'));
+    fireEvent.keyDown(grip, { key: 'ArrowRight' });
+    const after = widthOf('2027');
+    expect(after).not.toBe(before);
+    expect(Number.parseInt(after, 10)).toBe(from + 16);
+    // One value, one width: the other years follow.
+    expect(widthOf('2026')).toBe(after);
+
+    unmount();
+    render(<PivotGrid fields={FIELDS} dataSource={SALES} stateKey="widths" />);
+    expect(widthOf('2027')).toBe(after);
+
+    fireEvent.doubleClick(screen.getAllByRole('separator', { name: /^Width of 2027/ })[0]!);
+    expect(widthOf('2027')).toBe(before);
+  });
+
+  it('follows the pointer while dragging and stores the width on release', () => {
+    const onStateChange = vi.fn();
+    render(<PivotGrid fields={FIELDS} dataSource={SALES} onStateChange={onStateChange} />);
+    const grip = screen.getByRole('separator', { name: /^Width of Region/ });
+    const start = Number(grip.getAttribute('aria-valuenow'));
+    fireEvent.pointerDown(grip, { button: 0, clientX: 100, pointerId: 1 });
+    fireEvent.pointerMove(grip, { clientX: 160, pointerId: 1 });
+    expect(onStateChange).not.toHaveBeenCalled();
+    expect(
+      Number(
+        screen.getByRole('separator', { name: /^Width of Region/ }).getAttribute('aria-valuenow'),
+      ),
+    ).toBe(start + 60);
+    fireEvent.pointerUp(grip, { clientX: 160, pointerId: 1 });
+    expect(onStateChange).toHaveBeenCalledTimes(1);
+    expect(onStateChange.mock.calls[0]![0].columnWidths).toEqual({ 'row:region': start + 60 });
+  });
+
+  it('has no grips when resizing is off', () => {
+    render(<PivotGrid fields={FIELDS} dataSource={SALES} allowColumnResizing={false} />);
+    expect(screen.queryByRole('separator', { name: /^Width of/ })).toBeNull();
+  });
+});
+
+describe('saved views', () => {
+  it('saves the layout under a name, reopens it and deletes it', async () => {
+    const { unmount } = render(<PivotGrid fields={FIELDS} dataSource={SALES} stateKey="views" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Expand South' }));
+    expect(rowHeaders()).toContain('Cusco');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Views' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('No saved views yet')).toBeTruthy();
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Name of the view' }), {
+      target: { value: 'South open' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(within(dialog).getByRole('button', { name: 'Open South open' })).toBeTruthy();
+    fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1)!);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(rowHeaders()).not.toContain('Cusco');
+
+    // The views outlive the page and the reset.
+    unmount();
+    render(<PivotGrid fields={FIELDS} dataSource={SALES} stateKey="views" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Views' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Open South open' }));
+    await waitFor(() => expect(rowHeaders()).toContain('Cusco'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Views' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete South open' }));
+    expect(screen.getByText('No saved views yet')).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem('views:views')!)).toEqual([]);
+  });
+
+  it('replaces a view saved again under the same name and reports the list', async () => {
+    const onViewsChange = vi.fn();
+    const saved = {
+      id: 'a',
+      name: 'Mine',
+      state: { fields: {}, rowExpansion: {}, columnExpansion: {} },
+    };
+    render(
+      <PivotGrid
+        fields={FIELDS}
+        dataSource={SALES}
+        views={[saved]}
+        onViewsChange={onViewsChange}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Expand North' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Views' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Name of the view' }), {
+      target: { value: ' mine ' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(onViewsChange).toHaveBeenCalledTimes(1);
+    const [views] = onViewsChange.mock.calls[0]!;
+    expect(views).toHaveLength(1);
+    expect(views[0].id).toBe('a');
+    expect(views[0].state.rowExpansion).toEqual({ '["North"]': true });
+  });
+
+  it('offers no views without somewhere to keep them', () => {
+    render(<PivotGrid fields={FIELDS} dataSource={SALES} />);
+    expect(screen.queryByRole('button', { name: 'Views' })).toBeNull();
   });
 });
 

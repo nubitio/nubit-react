@@ -61,4 +61,54 @@ test.describe('pivot grid', () => {
     ]);
     expect(download.suggestedFilename()).toBe('ventas.xlsx');
   });
+
+  test('resizes a column by dragging its edge and keeps the width', async ({ page }) => {
+    const header = page.getByRole('columnheader', { name: 'T1', exact: true }).first();
+    const before = (await header.boundingBox())!.width;
+    const grip = (await header.getByRole('separator').boundingBox())!;
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + 60, grip.y + grip.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(async () => (await header.boundingBox())!.width).toBeGreaterThan(before + 40);
+    const resized = (await header.boundingBox())!.width;
+    // The cells follow their header.
+    expect(
+      await page
+        .locator('[role="gridcell"]')
+        .first()
+        .evaluate((node) => node.getBoundingClientRect().width),
+    ).toBe(resized);
+
+    await page.reload();
+    await page.locator('[role="gridcell"]').first().waitFor();
+    expect((await header.boundingBox())!.width).toBe(resized);
+  });
+
+  test('saves a view and opens it again', async ({ page }) => {
+    await page.getByRole('button', { name: 'Expandir Lima' }).click();
+    await page.getByRole('button', { name: 'Vistas' }).click();
+    const name = page.getByRole('textbox', { name: 'Nombre de la vista' });
+    await name.fill('Lima abierta');
+    await name.press('Enter');
+    await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).last().click();
+    await page.getByRole('button', { name: 'Restablecer' }).click();
+    await expect(page.getByRole('rowheader', { name: 'Miraflores' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Vistas' }).click();
+    await page.getByRole('button', { name: 'Abrir Lima abierta' }).click();
+    await expect(page.getByRole('rowheader', { name: 'Miraflores' })).toBeVisible();
+  });
+
+  test('loads a remote source level by level', async ({ page }) => {
+    await page.getByRole('button', { name: 'Remote, level by level' }).click();
+    await page.locator('[role="gridcell"]').first().waitFor();
+    await expect(page.getByRole('rowheader', { name: 'Miraflores' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Expandir Lima' }).click();
+    await expect(page.getByRole('rowheader', { name: 'Miraflores' })).toBeVisible();
+    // Opening one header does not load the rest.
+    await expect(page.getByRole('button', { name: 'Expandir todo' })).toBeVisible();
+    await page.getByRole('button', { name: 'Expandir todo' }).click();
+    await expect(page.getByRole('button', { name: 'Contraer todo' })).toBeVisible();
+  });
 });

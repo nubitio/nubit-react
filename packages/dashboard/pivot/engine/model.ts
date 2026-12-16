@@ -54,6 +54,8 @@ export function buildModel(
   state: PivotState,
   options: PivotLayoutOptions,
   strings: PivotStrings,
+  /** A lazy source: every header above the last level can open, loaded or not. */
+  lazy = false,
 ): PivotModel {
   const measures = cube.measures;
   const captions = measures.map((measure) => measure.field.caption);
@@ -61,6 +63,7 @@ export function buildModel(
   const rows = buildAxis(cube.rowRoot, {
     fieldCount: cube.rowFields.length,
     isExpanded: (node) => isNodeExpanded(node, cube.rowFields, state.rowExpansion),
+    canExpand: lazy ? (node) => node.level < cube.rowFields.length : undefined,
     showTotals: (level) =>
       options.showRowTotals && cube.rowFields[level - 1]?.field.showTotals !== false,
     showGrandTotal: options.showRowGrandTotals,
@@ -73,6 +76,7 @@ export function buildModel(
   const columns = buildAxis(cube.columnRoot, {
     fieldCount: cube.columnFields.length,
     isExpanded: (node) => isNodeExpanded(node, cube.columnFields, state.columnExpansion),
+    canExpand: lazy ? (node) => node.level < cube.columnFields.length : undefined,
     showTotals: (level) =>
       options.showColumnTotals && cube.columnFields[level - 1]?.field.showTotals !== false,
     showGrandTotal: options.showColumnGrandTotals,

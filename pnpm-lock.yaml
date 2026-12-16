@@ -142,8 +142,8 @@ importers:
         specifier: ^26.1.6
         version: 26.1.6
       devextreme-react:
-        specifier: ^26.1.6
-        version: 26.1.6(devextreme@26.1.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^26.1.7
+        version: 26.1.7(devextreme@26.1.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       i18next:
         specifier: ^27.2.2
         version: 27.2.2(typescript@6.0.3)
@@ -1921,10 +1921,10 @@ packages:
       react: 19.3.1
       react-dom: 19.3.1
 
-  devextreme-react@26.1.6:
-    resolution: {integrity: sha512-1k8r4lk37bzbtE6ECO5GIDRLrFq9vwcKeV/1IkN7ZApYG5snFrh4j2UbwZhlh2TsPLY5JVXEmiW04Dz/DubGkg==}
+  devextreme-react@26.1.7:
+    resolution: {integrity: sha512-YcngfwlcTMymZ+HLClfoKpG5TP/BftzUWwA5v1ibtHZfnqCaXmizf9WPtKzggxB8DyYAuFUfHQ6QkFh5TB3yUA==}
     peerDependencies:
-      devextreme: 26.1.6
+      devextreme: 26.1.7
       react: 19.3.1
       react-dom: 19.3.1
 
@@ -4988,7 +4988,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  devextreme-react@26.1.6(devextreme@26.1.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  devextreme-react@26.1.7(devextreme@26.1.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       devextreme: 26.1.6
       prop-types: 15.8.1

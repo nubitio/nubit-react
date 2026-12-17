@@ -147,9 +147,11 @@ test('column form stacks in a narrow container and the footer never covers field
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/catalog?visualStyle=nubit');
-  const newBox = (await page.locator('.nb-datagrid__fab').boundingBox())!;
-  const pagerBox = (await page.locator('.nb-datagrid__pager').boundingBox())!;
-  expect(newBox.y + newBox.height).toBeLessThanOrEqual(pagerBox.y);
+  // A phone scrolls the cards instead of paging them: no pager, and the list ends with the
+  // count of what it has loaded.
+  await expect(page.locator('.nb-datagrid__fab')).toBeVisible();
+  await expect(page.locator('.nb-datagrid__pager')).toHaveCount(0);
+  await expect(page.locator('.nb-datagrid__cards-footer')).toHaveCount(1);
   await page.getByRole('button', { name: 'Wireless mouse 1', exact: true }).click();
   await expect(page.locator('.nb-crud-page-shell')).toBeVisible();
   const main = (await page.locator('.nb-form__column').first().boundingBox())!;

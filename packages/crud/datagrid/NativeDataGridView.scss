@@ -2642,3 +2642,44 @@ $inline-edit-dirty-bg: color-mix(in srgb, #4caf50 30%, var(--surface-1, #fff));
   white-space: nowrap;
   width: 1px;
 }
+
+// ── Infinite scroll (mobile card list) ────────────────────────────────────────
+
+.nb-datagrid__cards-footer {
+  align-items: center;
+  color: var(--text-secondary);
+  display: flex;
+  flex: 0 0 auto;
+  font-size: var(--font-size-sm, 13px);
+  gap: var(--space-2);
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-2);
+}
+
+.nb-datagrid__cards-footer-status {
+  align-items: center;
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.nb-datagrid__cards-footer-spinner {
+  animation: nb-datagrid-spinner 0.8s linear infinite;
+  border: 2px solid color-mix(in srgb, var(--accent-color) 20%, transparent);
+  border-radius: 50%;
+  border-top-color: var(--accent-color);
+  height: 14px;
+  width: 14px;
+}
+
+// Without a pager under the list, the "New" button floats over its last cards: the list
+// ends with room for it, and the button drops to the corner.
+.nb-datagrid--infinite {
+  .nb-datagrid__cards {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .nb-datagrid__fab {
+    bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  }
+}

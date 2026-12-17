@@ -2595,6 +2595,26 @@ $inline-edit-dirty-bg: color-mix(in srgb, #4caf50 30%, var(--surface-1, #fff));
     order: 0;
   }
 
+  // On a computer the search and its quick filters stay on one line, level with the toolbar: the filters take what
+  // the search leaves and scroll sideways, instead of dropping under it and leaving the actions floating between.
+  @media (min-width: 768px) {
+    > .nb-datagrid__filter-bar {
+      flex-wrap: nowrap;
+      min-width: 0;
+
+      > .nb-datagrid__quick-search {
+        flex: 0 1 280px;
+        min-width: 200px;
+      }
+
+      > .nb-datagrid__quick-filters {
+        flex: 1 1 auto;
+        min-width: 0;
+        scrollbar-width: thin;
+      }
+    }
+  }
+
   > .nb-datagrid__filter-tools {
     flex: 0 1 auto;
     margin: 0;

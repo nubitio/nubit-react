@@ -4,6 +4,12 @@ import { useUiStrings } from '@nubitio/ui';
 
 import { AdminHeader, type AdminHeaderAction } from './AdminHeader';
 import {
+  hasSectionTabs,
+  SectionHeaderTabs,
+  SectionPageTabs,
+  type AdminSectionTabs,
+} from './SectionTabs';
+import {
   AdminSidebarMenu,
   type AdminMenuItem,
   type AdminSidebarMenuSelectEvent,
@@ -34,6 +40,11 @@ export interface AdminShellProps {
   variant?: 'default' | 'workspace';
   brand?: React.ReactNode;
   headerContent?: React.ReactNode;
+  /**
+   * The screens of the section the page belongs to: tabs in the top bar on a computer (those that do not fit go
+   * under "More"), a row above the page on a phone. Nothing shows for fewer than two.
+   */
+  sectionTabs?: AdminSectionTabs;
   /** Application owns context selection (e.g. company/branch); the shell only hosts it. */
   sidebarContext?: React.ReactNode;
   /** Rendered below content on extra-small screens, without covering the scroll area. */
@@ -52,6 +63,7 @@ export const AdminShell = ({
   variant = 'default',
   brand,
   headerContent,
+  sectionTabs,
   sidebarContext,
   bottomNavigation,
   children,
@@ -157,6 +169,9 @@ export const AdminShell = ({
         title={title}
         actions={headerActions}
         content={headerContent}
+        navigation={
+          hasSectionTabs(sectionTabs) ? <SectionHeaderTabs {...sectionTabs} /> : undefined
+        }
         renderUserMenu={renderUserMenu}
         userAvatar={userAvatar}
         renderThemeSwitcher={renderThemeSwitcher}
@@ -186,6 +201,7 @@ export const AdminShell = ({
           tabIndex={0}
           aria-label={title ? `${title} content` : strings.mainContent}
         >
+          {hasSectionTabs(sectionTabs) && <SectionPageTabs {...sectionTabs} />}
           {children}
         </main>
       </div>

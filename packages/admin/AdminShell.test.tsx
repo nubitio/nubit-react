@@ -215,3 +215,49 @@ describe('AdminShell slots', () => {
     expect(screen.getByText('theme')).toBeDefined();
   });
 });
+
+describe('AdminShell section tabs', () => {
+  beforeEach(setLargeScreen);
+
+  const tabs = {
+    label: 'Ventas',
+    items: [
+      { text: 'Ventas', path: '/sales' },
+      { text: 'Cotizaciones', path: '/quotes' },
+    ],
+    activePath: '/quotes',
+  };
+
+  it('puts the tabs in the top bar and in a row above the page, marking the open one', () => {
+    render(
+      <MemoryRouter>
+        <AdminShell title="Test App" menuItems={items} sectionTabs={tabs}>
+          <div>main content</div>
+        </AdminShell>
+      </MemoryRouter>,
+    );
+
+    const header = screen.getByTestId('admin-section-tabs');
+    expect(header.closest('.nb-admin-header-toolbar--with-navigation')).not.toBeNull();
+    expect(screen.getByTestId('admin-section-tabs-page').closest('main')).not.toBeNull();
+    const current = screen.getAllByRole('link', { current: 'page' });
+    expect(current.map((link) => link.textContent)).toEqual(['Cotizaciones', 'Cotizaciones']);
+  });
+
+  it('shows nothing for a section of one screen', () => {
+    render(
+      <MemoryRouter>
+        <AdminShell
+          title="Test App"
+          menuItems={items}
+          sectionTabs={{ ...tabs, items: tabs.items.slice(0, 1) }}
+        >
+          <div>main content</div>
+        </AdminShell>
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByTestId('admin-section-tabs')).toBeNull();
+    expect(document.querySelector('.nb-admin-header-toolbar--with-navigation')).toBeNull();
+  });
+});

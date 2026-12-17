@@ -11,6 +11,7 @@ export type {
 
 export { AdminShell } from './AdminShell';
 export type { AdminShellProps, AdminMenuItem, AdminHeaderAction } from './AdminShell';
+export type { AdminSectionTab, AdminSectionTabs } from './SectionTabs';
 
 export { AdminHeader } from './AdminHeader';
 export { AdminBottomNavigation } from './AdminBottomNavigation';

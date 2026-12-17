@@ -19,6 +19,8 @@ export interface AdminHeaderProps {
   actions?: AdminHeaderAction[];
   /** Search, command trigger or other application-owned header content. */
   content?: React.ReactNode;
+  /** Navigation that belongs to the page's section (its tabs): after the title, taking the free width. */
+  navigation?: React.ReactNode;
   renderUserMenu?: (props: { close: () => void }) => React.ReactNode;
   /**
    * Shown in the user menu button instead of the generic person icon: a photo or initials, so the
@@ -121,6 +123,7 @@ export const AdminHeader = ({
   className,
   actions = [],
   content,
+  navigation,
   renderUserMenu,
   userAvatar,
   renderThemeSwitcher,
@@ -129,7 +132,16 @@ export const AdminHeader = ({
 
   return (
     <header className={['nb-admin-header-component', className].filter(Boolean).join(' ')}>
-      <div className="nb-admin-header-toolbar" role="toolbar" aria-label={strings.mainToolbar}>
+      <div
+        className={[
+          'nb-admin-header-toolbar',
+          navigation ? 'nb-admin-header-toolbar--with-navigation' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        role="toolbar"
+        aria-label={strings.mainToolbar}
+      >
         <div className="nb-admin-header-toolbar__before">
           {menuToggleEnabled && (
             <IconButton
@@ -141,6 +153,7 @@ export const AdminHeader = ({
           )}
           {title && <div className="nb-admin-header-title">{title}</div>}
         </div>
+        {navigation && <div className="nb-admin-header-navigation">{navigation}</div>}
         {content && <div className="nb-admin-header-content">{content}</div>}
         <div className="nb-admin-header-toolbar__after">
           {renderThemeSwitcher?.()}

@@ -84,6 +84,10 @@ export interface UiStrings {
   closeMenu: string;
   toggleMenu: string;
   mainToolbar: string;
+  /** The trigger of the section tabs that do not fit in the top bar. */
+  moreTabs: string;
+  /** Its accessible label; `{section}` is the section's name. */
+  moreTabsOf: string;
   mainContent: string;
   userMenu: string;
   loadingSession: string;
@@ -169,6 +173,8 @@ export const EN_UI_STRINGS: UiStrings = {
   closeMenu: 'Close menu',
   toggleMenu: 'Toggle menu',
   mainToolbar: 'Main toolbar',
+  moreTabs: 'More',
+  moreTabsOf: 'More screens of {section}',
   mainContent: 'Main content',
   userMenu: 'User menu',
   loadingSession: 'Loading session',
@@ -250,6 +256,8 @@ export const ES_UI_STRINGS: UiStrings = {
   closeMenu: 'Cerrar menú',
   toggleMenu: 'Alternar menú',
   mainToolbar: 'Barra de herramientas principal',
+  moreTabs: 'Más',
+  moreTabsOf: 'Más pantallas de {section}',
   mainContent: 'Contenido principal',
   userMenu: 'Menú de usuario',
   loadingSession: 'Cargando sesión',

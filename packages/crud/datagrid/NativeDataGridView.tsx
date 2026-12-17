@@ -111,6 +111,7 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
   const showCards =
     !options.treeList && (isMobile || (canShowDesktopCards && desktopView === 'cards'));
   const pageAppearance = options.appearance === 'page';
+  const controlsInOneRow = gridPreferences.controlsInOneRow === true && !isMobile;
   const quickSearch = options.treeList
     ? undefined
     : resolveQuickSearch(options.quickSearch, showCards);
@@ -562,35 +563,54 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
           {options.aboveGrid ? (
             <div className="nb-datagrid__above-grid">{options.aboveGrid}</div>
           ) : null}
-          {(options.toolbarVisible ?? true) && options.mode !== 'minimal' && (
-            <GridToolbarView
+          <div
+            className={`nb-datagrid__controls${controlsInOneRow ? ' nb-datagrid__controls--one-row' : ''}`}
+          >
+            {(options.toolbarVisible ?? true) && options.mode !== 'minimal' && (
+              <GridToolbarView
+                options={options}
+                isMobile={isMobile}
+                pageAppearance={pageAppearance}
+                headingForScreenReadersOnly={controlsInOneRow}
+                recordRangeLabel={recordRangeLabel}
+                canShowDesktopCards={canShowDesktopCards}
+                desktopView={desktopView}
+                onDesktopViewChange={(value) => {
+                  closeRowMenu();
+                  if (searchValue && options.quickSearch) setPage(0);
+                  setDesktopView(value);
+                }}
+                permissions={toolbarPermissions}
+                onAdd={onAddClick}
+                showAddButton={!showFab}
+                exportAction={{ onClick: runExport, canExport, isExporting }}
+                selectedCount={selectedCount}
+                showFilterButton={
+                  showCards && (options.filterRow ?? true) && filterableFields.length > 0
+                }
+                activeFilterCount={activeFilterCount}
+                onOpenFilters={openFilterSheet}
+                inlineEditToolbar={inlineEditToolbar}
+                hasPendingInlineEdits={hasPendingInlineEdits}
+                inlineEdit={inlineEdit}
+                onRefresh={() => void loadRows()}
+              />
+            )}
+            <GridFilterBar
               options={options}
-              isMobile={isMobile}
-              pageAppearance={pageAppearance}
-              recordRangeLabel={recordRangeLabel}
-              canShowDesktopCards={canShowDesktopCards}
-              desktopView={desktopView}
-              onDesktopViewChange={(value) => {
-                closeRowMenu();
-                if (searchValue && options.quickSearch) setPage(0);
-                setDesktopView(value);
-              }}
-              permissions={toolbarPermissions}
-              onAdd={onAddClick}
-              showAddButton={!showFab}
-              exportAction={{ onClick: runExport, canExport, isExporting }}
-              selectedCount={selectedCount}
-              showFilterButton={
-                showCards && (options.filterRow ?? true) && filterableFields.length > 0
-              }
+              query={query}
+              remoteOptions={filterRemoteOptions}
+              quickSearch={quickSearch}
+              automaticSearchField={automaticSearchField}
+              quickFilterColumns={quickFilterColumns}
+              showShortcutBar={showShortcutBar}
+              showFiltersButton={showFiltersButton}
+              filtersButtonOnItsOwn={filtersButtonOnItsOwn}
               activeFilterCount={activeFilterCount}
               onOpenFilters={openFilterSheet}
-              inlineEditToolbar={inlineEditToolbar}
-              hasPendingInlineEdits={hasPendingInlineEdits}
-              inlineEdit={inlineEdit}
-              onRefresh={() => void loadRows()}
+              onClearFilters={clearFilters}
             />
-          )}
+          </div>
           {cellEditMode && hasPendingInlineEdits && !inlineEditToolbar && (
             <div className="nb-datagrid__batch-bar nb-datagrid__batch-bar--compact" role="status">
               <span className="nb-datagrid__batch-bar-label">
@@ -598,20 +618,6 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
               </span>
             </div>
           )}
-          <GridFilterBar
-            options={options}
-            query={query}
-            remoteOptions={filterRemoteOptions}
-            quickSearch={quickSearch}
-            automaticSearchField={automaticSearchField}
-            quickFilterColumns={quickFilterColumns}
-            showShortcutBar={showShortcutBar}
-            showFiltersButton={showFiltersButton}
-            filtersButtonOnItsOwn={filtersButtonOnItsOwn}
-            activeFilterCount={activeFilterCount}
-            onOpenFilters={openFilterSheet}
-            onClearFilters={clearFilters}
-          />
           <div className="nb-datagrid__table-wrap" ref={tableWrapRef}>
             {options.treeList ? (
               <GridTreeList

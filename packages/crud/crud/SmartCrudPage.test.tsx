@@ -192,6 +192,47 @@ describe('CRUD engine ↔ RestAdapter wiring', () => {
     expect(onFilterRowChange).toHaveBeenCalledWith(true);
   });
 
+  it('puts filters and toolbar in one row, keeping the heading for screen readers, when the app asks', async () => {
+    const { container } = renderPage(
+      '/',
+      createRef<FormHandle>(),
+      http,
+      loadSpy,
+      { ...resource, gridAppearance: 'page' },
+      { controlsInOneRow: true },
+    );
+
+    await screen.findByText('Laptop');
+    expect(container.querySelector('.nb-datagrid__controls--one-row')).not.toBeNull();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Products' }).parentElement?.className,
+    ).toContain('nb-datagrid__heading--sr-only');
+  });
+
+  it('puts the resource toolbarStart content in the toolbar', async () => {
+    renderPage('/', createRef<FormHandle>(), http, loadSpy, {
+      ...resource,
+      gridAppearance: 'page',
+      toolbarStart: <button type="button">Catalog menu</button>,
+    });
+
+    await screen.findByText('Laptop');
+    expect(
+      screen.getByRole('button', { name: 'Catalog menu' }).closest('.nb-datagrid__toolbar'),
+    ).not.toBeNull();
+  });
+
+  it('stacks toolbar and filters, with a visible heading, by default', async () => {
+    const { container } = renderPage('/', createRef<FormHandle>(), http, loadSpy, {
+      ...resource,
+      gridAppearance: 'page',
+    });
+
+    await screen.findByText('Laptop');
+    expect(container.querySelector('.nb-datagrid__controls--one-row')).toBeNull();
+    expect(container.querySelector('.nb-datagrid__heading--sr-only')).toBeNull();
+  });
+
   it('says the record range once, in the pager, not again under a page heading', async () => {
     const { container } = renderPage('/', createRef<FormHandle>(), http, loadSpy, {
       ...resource,

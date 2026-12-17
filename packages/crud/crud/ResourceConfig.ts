@@ -265,6 +265,11 @@ export interface ResourceConfig<T extends DataRecord = DataRecord> {
    * contextual filters. Static node or render function with grid helpers.
    */
   aboveGrid?: ReactNode | ((context: CrudGridSlotContext<T>) => ReactNode);
+  /**
+   * Content at the start of the grid toolbar, before the column chooser: a menu of the screens that go with this
+   * list, a scope switch. It takes no row of its own, unlike `aboveGrid`.
+   */
+  toolbarStart?: ReactNode;
   rowActions?: ResourceRowActions<T>;
   onSaveSuccess?: (response: T) => void;
   onSaveError?: (error?: unknown) => void;

@@ -12,6 +12,12 @@ export interface GridPreferences {
   filterRow?: boolean;
   /** Called when the person switches the filter row from the filter sheet. Omit it to hide the switch. */
   onFilterRowChange?: (filterRow: boolean) => void;
+  /**
+   * For apps whose chrome already names the list (a top bar with the section and its tabs): on a computer the
+   * search, the quick filters and the toolbar share one row, and the list's heading is kept for screen readers
+   * only. On a laptop that leaves the rows about 90px more.
+   */
+  controlsInOneRow?: boolean;
 }
 
 const GridPreferencesContext = createContext<GridPreferences>({});

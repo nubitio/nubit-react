@@ -790,7 +790,16 @@ const CrudPageInner = <T extends DataRecord = DataRecord>({
         inlineRowActions={resolvedResource.inlineRowActions}
         visibleColumns={columnChooserState.visibleColumns}
         columnGroupDefs={resolvedResource.columnGroupDefs}
-        beforeToolbar={renderColumnChooser}
+        beforeToolbar={
+          resolvedResource.toolbarStart
+            ? () => (
+                <>
+                  {resolvedResource.toolbarStart}
+                  {renderColumnChooser?.()}
+                </>
+              )
+            : renderColumnChooser
+        }
         bulkActions={resolvedResource.bulkActions}
         onBulkAction={handleBulkAction}
         aboveGrid={aboveGridContent}

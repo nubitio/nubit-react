@@ -1196,6 +1196,20 @@ html[data-density='compact'] .nb-datagrid .nb-badge {
   transition: opacity var(--transition-fast);
 }
 
+// The row's menu button and expand caret fit inside the row: at a 32px control height plus the cell's padding
+// they made every row 45px whatever --row-height said, and a laptop showed a third fewer rows.
+.nb-datagrid__row > .nb-datagrid__actions-cell,
+.nb-datagrid__row > .nb-datagrid__detail-cell {
+  padding-block: 0;
+}
+
+.nb-datagrid__row-actions .nb-icon-button {
+  height: min(var(--control-height), calc(var(--row-height) - 6px));
+  min-height: 0;
+  min-width: 0;
+  width: min(var(--control-height), calc(var(--row-height) - 6px));
+}
+
 .nb-datagrid__row:hover .nb-datagrid__row-actions,
 .nb-datagrid__row:focus-visible .nb-datagrid__row-actions,
 .nb-datagrid__row--selected .nb-datagrid__row-actions {
@@ -2555,4 +2569,56 @@ $inline-edit-dirty-bg: color-mix(in srgb, #4caf50 30%, var(--surface-1, #fff));
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
+}
+
+// ── Controls in one row (GridPreferences.controlsInOneRow) ────────────────────
+// By default the wrapper takes no part in the layout: toolbar, filter bar and filter tools stack as before.
+.nb-datagrid__controls {
+  display: contents;
+}
+
+// Search, quick filters and the Filtros button first, the toolbar's actions at the end of the same row.
+.nb-datagrid__controls--one-row {
+  align-items: center;
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+
+  // The search and quick filters take the room the toolbar leaves and wrap inside it, so the toolbar keeps the
+  // first line; the Filtros button and its presets take what they need.
+  > .nb-datagrid__filter-bar {
+    flex: 1 1 0;
+    margin: 0;
+    min-width: min(320px, 100%);
+    order: 0;
+  }
+
+  > .nb-datagrid__filter-tools {
+    flex: 0 1 auto;
+    margin: 0;
+    min-width: 0;
+    order: 0;
+  }
+
+  > .nb-datagrid__toolbar {
+    flex: 0 0 auto;
+    justify-content: flex-end;
+    margin: 0 0 0 auto;
+    order: 1;
+  }
+
+  .nb-datagrid__toolbar-spacer {
+    display: none;
+  }
+}
+
+.nb-datagrid__heading--sr-only {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
 }

@@ -18,6 +18,8 @@ interface GridToolbarViewProps {
   isMobile: boolean;
   /** The grid is the page: the title is a heading and utility actions carry their text. */
   pageAppearance: boolean;
+  /** The app's chrome names the list: the heading stays for screen readers, out of sight. */
+  headingForScreenReadersOnly?: boolean;
   recordRangeLabel: string;
   canShowDesktopCards: boolean;
   desktopView: 'table' | 'cards';
@@ -43,6 +45,7 @@ export function GridToolbarView({
   options,
   isMobile,
   pageAppearance,
+  headingForScreenReadersOnly = false,
   recordRangeLabel,
   canShowDesktopCards,
   desktopView,
@@ -97,13 +100,19 @@ export function GridToolbarView({
       )}
       {(options.mode === 'full' || !options.mode) && options.headingVisible !== false ? (
         pageAppearance ? (
-          <div className="nb-datagrid__heading">
+          <div
+            className={`nb-datagrid__heading${headingForScreenReadersOnly ? ' nb-datagrid__heading--sr-only' : ''}`}
+          >
             <h1>{options.title}</h1>
             {/* The pager already says it; the heading only when there is no pager. */}
             {!(options.paging ?? true) && <p>{recordRangeLabel}</p>}
           </div>
         ) : (
-          <div className="grid-header">{options.title}</div>
+          <div
+            className={`grid-header${headingForScreenReadersOnly ? ' nb-datagrid__heading--sr-only' : ''}`}
+          >
+            {options.title}
+          </div>
         )
       ) : null}
       {!isMobile && options.beforeToolbar?.()}

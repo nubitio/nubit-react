@@ -46,6 +46,7 @@ import { GridCards, GridCardSummary } from './GridCards';
 import { GridTableHead } from './GridTableHead';
 import { GridTableBody } from './GridTableBody';
 import { GridPager } from './GridPager';
+import { GridCardsFooter } from './GridCardsFooter';
 import { GridRowMenu, type OpenRowMenu } from './GridRowMenu';
 
 export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((options, ref) => {
@@ -112,6 +113,9 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
     !options.treeList && (isMobile || (canShowDesktopCards && desktopView === 'cards'));
   const pageAppearance = options.appearance === 'page';
   const controlsInOneRow = gridPreferences.controlsInOneRow === true && !isMobile;
+  // A phone reads a list by scrolling it, so its cards load the next page at the end of the
+  // list instead of asking for a page number.
+  const infiniteScroll = isMobile && showCards && (options.paging ?? true);
   const quickSearch = options.treeList
     ? undefined
     : resolveQuickSearch(options.quickSearch, showCards);
@@ -164,12 +168,15 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
   const notifyContentReady = useCallback(() => onContentReadyRef.current?.(), []);
   const {
     rows,
+    rowsGeneration,
     rowsRef,
     totalCount,
     gridSummary,
     isLoading: isGridLoading,
     setIsLoading: setIsGridLoading,
     loadError,
+    isLoadingMore,
+    loadMoreError,
     loadRows,
   } = useGridDataLoader({
     source,
@@ -187,6 +194,9 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
       : undefined,
     data: options.data,
     suppliedGridSummary: options.gridSummary,
+    append: infiniteScroll,
+    getRowKey,
+    onPagesTrimmed: setPage,
     onContentReady: notifyContentReady,
   });
 
@@ -251,9 +261,12 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
     presentationKey: showCards,
   });
 
-  // Card list keeps its own scroll position — reset it when the page changes.
+  // Card list keeps its own scroll position — reset it when the page changes. An infinitely
+  // scrolled list only starts over with its first page: the others are added under it.
   useEffect(() => {
+    if (infiniteScroll && page > 0) return;
     cardsRef.current?.scrollTo({ top: 0 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a layout change keeps the place.
   }, [page]);
 
   // Close row menu if the underlying rows change (defensive)
@@ -542,6 +555,10 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
         )
       : [];
 
+  const hasMoreRows = infiniteScroll && (page + 1) * pageSize < totalCount;
+  const loadMoreRows = () => {
+    if (hasMoreRows && !isGridLoading && !isLoadingMore) setPage(page + 1);
+  };
   const pageStart = totalCount > 0 ? page * pageSize + 1 : 0;
   const pageEnd = totalCount > 0 ? Math.min((page + 1) * pageSize, totalCount) : 0;
   const recordRangeLabel =
@@ -558,7 +575,7 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
       <div className={`view-wrapper ${isFullMode ? 'view-wrapper-datagrid-list list-page' : ''}`}>
         <div
           aria-busy={isGridLoading}
-          className={`grid theme-dependent nb-datagrid${options.zebraRows ? ' nb-datagrid--zebra' : ''}${showCards ? ' nb-datagrid--cards' : ''}${showCards && options.cardView?.density === 'compact' ? ' nb-datagrid--cards-compact' : ''}${pageAppearance ? ' nb-datagrid--page' : ''}`}
+          className={`grid theme-dependent nb-datagrid${options.zebraRows ? ' nb-datagrid--zebra' : ''}${showCards ? ' nb-datagrid--cards' : ''}${showCards && options.cardView?.density === 'compact' ? ' nb-datagrid--cards-compact' : ''}${pageAppearance ? ' nb-datagrid--page' : ''}${infiniteScroll ? ' nb-datagrid--infinite' : ''}`}
         >
           {options.aboveGrid ? (
             <div className="nb-datagrid__above-grid">{options.aboveGrid}</div>
@@ -640,6 +657,7 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
               <GridCards
                 options={options}
                 rows={rows}
+                rowsGeneration={rowsGeneration}
                 isLoading={isGridLoading}
                 idField={idField}
                 getRowKey={getRowKey}
@@ -657,6 +675,22 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
                 onToggleCardExpanded={toggleExpandedCard}
                 onToggleRowMenu={toggleRowMenu}
                 cardsRef={cardsRef}
+                footer={
+                  infiniteScroll ? (
+                    <GridCardsFooter
+                      loadedCount={rows.length}
+                      totalCount={totalCount}
+                      hasMore={hasMoreRows}
+                      isLoadingMore={isLoadingMore}
+                      loadMoreError={loadMoreError}
+                      onLoadMore={loadMoreRows}
+                      onRetry={() => void loadRows()}
+                      showRefresh={options.refreshPlacement === 'footer'}
+                      onRefresh={() => void loadRows()}
+                      listRef={cardsRef}
+                    />
+                  ) : undefined
+                }
               />
             ) : (
               <table
@@ -789,7 +823,7 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
               <i className="ph ph-plus" aria-hidden="true" />
             </button>
           )}
-          {(options.paging ?? true) && (
+          {(options.paging ?? true) && !infiniteScroll && (
             <GridPager
               query={query}
               totalPages={totalPages}

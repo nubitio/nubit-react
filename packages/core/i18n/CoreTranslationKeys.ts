@@ -60,6 +60,10 @@ export interface CoreTranslationKeys {
   'grid.rowsPerPage': string;
   'grid.recordRange': string;
   'grid.noRecordCount': string;
+  'grid.loadedCount': string;
+  'grid.allLoaded': string;
+  'grid.loadMore': string;
+  'grid.loadMoreError': string;
   'grid.selectedCount': string;
   'grid.pageStatus': string;
   'grid.firstPage': string;

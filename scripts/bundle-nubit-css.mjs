@@ -9,7 +9,7 @@
  *
  * Usage: node scripts/bundle-nubit-css.mjs
  */
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { join, dirname } from 'path';
 
@@ -38,6 +38,16 @@ export function inLayer(css) {
 for (const file of layered) {
   if (!existsSync(file)) continue;
   writeFileSync(file, inLayer(readFileSync(file, 'utf8')), 'utf8');
+}
+
+// The themes ThemeProvider loads at runtime too: their `:root` tokens must stay below a visual style's
+// (`html[data-visual-style]`), which only holds inside the same layer.
+const themesDir = join(packagesDir, 'ui', 'dist', 'themes');
+if (existsSync(themesDir)) {
+  for (const name of readdirSync(themesDir).filter((file) => file.endsWith('.css'))) {
+    const file = join(themesDir, name);
+    writeFileSync(file, inLayer(readFileSync(file, 'utf8')), 'utf8');
+  }
 }
 
 const outDir = join(packagesDir, 'react-admin', 'dist');

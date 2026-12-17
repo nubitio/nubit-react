@@ -63,6 +63,7 @@ export type CreateNubitAppConfig = {
     | 'variant'
     | 'brand'
     | 'headerContent'
+    | 'sectionTabs'
     | 'sidebarContext'
     | 'bottomNavigation'
   >;

@@ -72,6 +72,28 @@ device safe area), and does not cover the main content. `AdminBottomNavigation`
 uses router links and marks the longest matching destination with `aria-current`.
 Pass only authorized destinations. Its `label` prop names the navigation landmark.
 
+### Section tabs
+
+`sectionTabs` shows the screens of the section the page belongs to as tabs: in the
+top bar after the title on a computer (the ones that do not fit go under "More",
+and the open one stays in sight), and in a row above the page on a phone. The
+application decides the section and the open screen; nothing shows for fewer than
+two screens.
+
+```tsx
+<AdminShell
+  menuItems={menu}
+  sectionTabs={{
+    label: 'Sales',
+    items: [
+      { text: 'Sales', path: '/sales' },
+      { text: 'Quotes', path: '/quotes' },
+    ],
+    activePath: pathname,
+  }}
+>
+```
+
 All slots and `variant` are also available through `createNubitApp({ shell: … })`.
 Set `visualStyle: 'nubit'` to opt into the Figma token foundation when using the
 app factory; see the UI package README for font setup.

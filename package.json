@@ -7,7 +7,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "tsdown && node scripts/bundle-nubit-css.mjs && pnpm build:themes",
+    "build": "tsdown && pnpm build:themes && node scripts/bundle-nubit-css.mjs",
     "build:themes": "sass packages/ui/theme/styles/theme-dark.scss packages/ui/dist/themes/nb-theme-dark.css --no-source-map && sass packages/ui/theme/styles/theme-light.scss packages/ui/dist/themes/nb-theme-light.css --no-source-map",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

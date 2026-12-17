@@ -1,0 +1,108 @@
+// Section tabs: the screens of the open section. In the top bar on a computer (`--header`), in a row of their own
+// above the page on a phone (`--page`); each placement hides below or above 768px.
+
+.nb-section-tabs {
+  display: flex;
+  min-width: 0;
+}
+
+.nb-section-tabs__tab {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 0 var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+  text-decoration: none;
+  box-shadow: inset 0 -2px 0 transparent;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: -2px;
+  }
+}
+
+.nb-section-tabs__tab--active {
+  color: var(--nb-color-text-brand, var(--accent-color));
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 currentColor;
+}
+
+// Takes the free width of the bar: the tabs that do not fit go under the "More" trigger.
+.nb-section-tabs--header {
+  flex: 1 1 auto;
+  align-items: stretch;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.nb-section-tabs__more {
+  align-self: center;
+  flex: none;
+}
+
+.nb-section-tabs--page {
+  flex-shrink: 0;
+  gap: var(--space-1);
+  margin: 0 var(--page-padding, var(--space-4));
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border-subtle);
+  scrollbar-width: none;
+
+  .nb-section-tabs__tab {
+    min-height: 40px;
+  }
+}
+
+// The top bar with tabs: the title keeps its own width, the tabs take the rest and the header content (a search)
+// keeps a slot at the end.
+.nb-admin-header-navigation {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .nb-section-tabs--page {
+    display: none;
+  }
+
+  .nb-admin-header-toolbar--with-navigation {
+    align-items: stretch;
+
+    > .nb-admin-header-toolbar__before,
+    > .nb-admin-header-toolbar__after {
+      flex: 0 0 auto;
+      align-self: center;
+    }
+
+    > .nb-admin-header-content {
+      flex: 0 1 260px;
+      min-width: 180px;
+      align-self: center;
+    }
+  }
+
+  .nb-admin-header-navigation {
+    display: flex;
+    flex: 1 1 auto;
+    align-self: stretch;
+    min-width: 0;
+    margin-left: var(--space-4);
+  }
+}
+
+// A 1280 laptop: five tabs and the search share about 1000px.
+@media (min-width: 768px) and (max-width: 1365px) {
+  .nb-section-tabs--header .nb-section-tabs__tab {
+    padding: 0 var(--space-2);
+  }
+
+  .nb-admin-header-toolbar--with-navigation > .nb-admin-header-content {
+    flex-basis: 200px;
+    min-width: 160px;
+  }
+}

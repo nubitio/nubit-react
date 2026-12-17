@@ -5,8 +5,10 @@
 // Color tweaks bridge dx.light/dx.dark with --surface-* / --text-* tokens.
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Reuse the native #wrapper / view-wrapper flex chain when only DX is mounted.
-#wrapper > .view.datagrid-list {
+// Reuse the native #wrapper / view-wrapper flex chain when only DX is mounted. Scoped to a DX grid and to the list
+// mode: this stylesheet has no cascade layer (it must beat DevExtreme's own), so a bare rule would beat crud's,
+// which hides the list while a record opens as a page.
+#wrapper:not(.wrapper--with-page) > .view.datagrid-list:has(.nb-dx-datagrid) {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;

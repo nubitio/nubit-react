@@ -39,6 +39,14 @@ See [`examples/admin-demo`](examples/admin-demo) for a complete app: admin shell
 
 English strings by default; Spanish ships built-in (`ES_UI_STRINGS` + i18next bundles). See each package README for details.
 
+## Overriding styles
+
+Every package's stylesheet is in the `nubit` [cascade layer](https://developer.mozilla.org/docs/Web/CSS/@layer).
+A rule an application writes outside a layer wins over the library's, whatever its specificity and whichever
+stylesheet the bundler loads last: override with a plain class, never with `!important` or extra selectors. Put an
+application's own element resets (`a`, `button`, `*`) in a layer declared before `nubit`
+(`@layer app-base, nubit;`), or they win over the components too.
+
 ## Development
 
 ```bash

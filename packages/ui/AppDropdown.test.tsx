@@ -64,7 +64,7 @@ describe('AppDropdown', () => {
     expect(plain.querySelector('.nb-dropdown__option-text')).toBeNull();
   });
 
-  it('fits the menu to its content only when asked to', async () => {
+  it("fits the menu to its content unless asked for the trigger's width", async () => {
     const { rerender } = render(
       <AppDropdown
         ariaLabel="Método"
@@ -77,8 +77,8 @@ describe('AppDropdown', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('combobox', { name: 'Método' }));
     await screen.findByRole('listbox');
-    expect(document.querySelector('.nb-dropdown-positioner--content')).toBeNull();
-    expect(document.querySelector('.nb-dropdown__menu--fit')).toBeNull();
+    expect(document.querySelector('.nb-dropdown-positioner--content')).not.toBeNull();
+    expect(document.querySelector('.nb-dropdown__menu--fit')).not.toBeNull();
 
     await user.keyboard('{Escape}');
     rerender(
@@ -88,12 +88,12 @@ describe('AppDropdown', () => {
         options={options}
         onChange={vi.fn()}
         showFieldLabel={false}
-        menuWidth="content"
+        menuWidth="anchor"
       />,
     );
     await user.click(screen.getByRole('combobox', { name: 'Método' }));
     await screen.findByRole('listbox');
-    expect(document.querySelector('.nb-dropdown-positioner--content')).not.toBeNull();
-    expect(document.querySelector('.nb-dropdown__menu--fit')).not.toBeNull();
+    expect(document.querySelector('.nb-dropdown-positioner--content')).toBeNull();
+    expect(document.querySelector('.nb-dropdown__menu--fit')).toBeNull();
   });
 });

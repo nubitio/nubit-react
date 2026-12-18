@@ -6,6 +6,9 @@
  * offer to create the first one), not "no results for these filters" with no filter in sight and
  * nothing to clear.
  */
-export function userNarrowedRows(activeFilterCount: number, searchValue: string | undefined): boolean {
+export function userNarrowedRows(
+  activeFilterCount: number,
+  searchValue: string | undefined,
+): boolean {
   return activeFilterCount > 0 || (searchValue ?? '').trim() !== '';
 }

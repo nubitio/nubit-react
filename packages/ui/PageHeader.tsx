@@ -60,7 +60,15 @@ export function PageHeader({
     <header className={joinClasses('nb-page-header', className)}>
       <div className="nb-page-header__main">
         {breadcrumbNode}
-        <h1 className="nb-page-header__title">{title}</h1>
+        <div className="nb-page-header__heading">
+          <h1 className="nb-page-header__title">{title}</h1>
+          {/* On a short screen the subtitle folds into this mark (see Layout.scss); elsewhere it stays hidden. */}
+          {subtitle && (
+            <span className="nb-page-header__hint" title={subtitle} aria-hidden="true">
+              <i className="ph ph-info" />
+            </span>
+          )}
+        </div>
         {metadata && <div className="nb-page-header__metadata">{metadata}</div>}
         {subtitle && <p className="nb-page-header__subtitle">{subtitle}</p>}
       </div>

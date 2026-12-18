@@ -2,6 +2,7 @@ import { Button, Chip, TextField } from '@nubitio/ui';
 import { useCoreTranslation } from '@nubitio/core';
 import type { DataRecord } from '@nubitio/core';
 import type { Field } from '../field/Field';
+import { yesNoFilterLabel } from './yesNoFilterLabel';
 import { getFilterOperatorLabel } from '../field/registry/filterHelpers';
 import { splitBetweenValue } from '../field/registry/shared';
 import { fieldKeyValue, fieldTextValue } from '../form/fieldOptionSource';
@@ -179,8 +180,10 @@ export function GridFilterBar({
                   const remote = remoteOptions[name]?.find(
                     (item) => String(fieldKeyValue(field, item)) === value,
                   );
+                  const yesNo = yesNoFilterLabel(field, value, t);
                   const label =
                     choice?.text ??
+                    yesNo ??
                     (remote && fieldTextValue(field, remote)) ??
                     (filterOperators[name] === 'between'
                       ? splitBetweenValue(value).join(' – ')

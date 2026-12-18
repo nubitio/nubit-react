@@ -48,6 +48,7 @@ import { GridTableBody } from './GridTableBody';
 import { GridPager } from './GridPager';
 import { GridCardsFooter } from './GridCardsFooter';
 import { GridRowMenu, type OpenRowMenu } from './GridRowMenu';
+import { userNarrowedRows } from './userNarrowedRows';
 
 export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((options, ref) => {
   const { t } = useCoreTranslation();
@@ -780,7 +781,7 @@ export const NativeDataGridView = forwardRef<GridHandle, DataGridViewOptions>((o
               <GridEmptyStateView
                 emptyState={options.emptyState}
                 error={loadError}
-                filtered={activeFilterCount > 0 || (options.filter?.length ?? 0) > 0}
+                filtered={userNarrowedRows(activeFilterCount, searchValue)}
                 onClearFilters={activeFilterCount > 0 ? clearFilters : undefined}
                 onRetry={() => void loadRows()}
                 onAdd={options.allowAdd && !options.addDisabled ? onAddClick : undefined}

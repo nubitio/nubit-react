@@ -36,6 +36,10 @@ export interface AppDropdownProps {
   /** When true, wraps the control in a form-field label (form variant only). */
   showFieldLabel?: boolean;
   menuMinWidth?: number;
+  /**
+   * `content` (default): the menu is at least the trigger's width and grows to its widest option, one line each.
+   * `anchor`: exactly the trigger's width.
+   */
   menuWidth?: AppDropdownMenuWidth;
   error?: ReactNode;
   helpText?: ReactNode;
@@ -63,7 +67,7 @@ export function AppDropdown({
   className,
   showFieldLabel = variant === 'form',
   menuMinWidth,
-  menuWidth = 'anchor',
+  menuWidth = 'content',
   error,
   helpText,
   menuHeader,

@@ -59,6 +59,47 @@
   font-size: var(--font-size-sm, 0.8125rem);
 }
 
+.nb-page-header__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  min-width: 0;
+}
+
+.nb-page-header__hint {
+  display: none;
+  color: var(--text-tertiary);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: help;
+}
+
+// A short screen (a 1366×600 till, a 768 px laptop in a browser) keeps its height for the work: the header is one
+// line, its explanation a hover away instead of a paragraph under the title.
+@media (max-height: 760px) and (min-width: 768px) {
+  .nb-page-header {
+    align-items: center;
+    padding-bottom: var(--space-2, 0.5rem);
+  }
+
+  .nb-page-header__title {
+    font-size: var(--font-size-lg, 1.125rem);
+  }
+
+  .nb-page-header__subtitle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .nb-page-header__hint {
+    display: inline-flex;
+  }
+}
+
 .nb-page-header__breadcrumb {
   display: inline-flex;
   align-items: center;

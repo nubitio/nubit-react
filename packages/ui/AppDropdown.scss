@@ -125,11 +125,15 @@
   opacity: 0.7;
 }
 
+// One scroll only: the menu keeps its header and footer still and the list scrolls inside it (two scrolling
+// boxes showed two scrollbars).
 .nb-dropdown__menu-list {
+  flex: 1 1 auto;
   list-style: none;
   margin: 0;
-  max-height: 280px;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--space-1);
 }
 
@@ -138,12 +142,14 @@
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
   list-style: none;
   max-height: 280px;
   max-width: min(360px, 80vw);
   min-width: 0;
-  overflow: auto;
-  padding: var(--space-1);
+  overflow: hidden;
+  padding: 0;
   /* position/top/left/z-index come from inline styles set by the portal */
 }
 
@@ -243,9 +249,10 @@
   max-height: min(280px, var(--available-height));
 }
 
-// `menuWidth="content"`: the menu fits its widest option instead of copying the trigger's width.
+// `menuWidth="content"` (the default): the menu is at least as wide as the trigger and grows to its widest option,
+// so a narrow field still shows each option on one line. Past the limit an option ends in an ellipsis.
 .nb-dropdown-positioner--content {
-  min-width: var(--anchor-width);
+  min-width: max(var(--anchor-width), 200px);
   width: max-content;
 }
 
@@ -253,7 +260,15 @@
   max-width: min(480px, calc(100vw - 16px));
 }
 
+.nb-dropdown__menu--fit .nb-dropdown__option-content,
+.nb-dropdown__menu--fit .nb-dropdown__option-text {
+  overflow: hidden;
+}
+
 .nb-dropdown__menu--fit .nb-dropdown__option-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

@@ -75,9 +75,13 @@
   color: var(--text-primary);
   font-size: var(--font-size-sm);
   max-height: min(20rem, var(--available-height));
-  width: var(--trigger-width);
+  // At least the field's width, wider for a long option: one line each, as in the dropdown.
+  min-width: max(var(--trigger-width), 200px);
+  width: max-content;
+  max-width: min(480px, calc(100vw - 16px));
   z-index: 9999;
   overflow-y: auto;
+  overscroll-behavior: contain;
 
   &__list {
     margin: 0;

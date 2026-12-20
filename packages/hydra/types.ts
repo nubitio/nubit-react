@@ -31,6 +31,11 @@ export interface HydraProperty {
    * Use entrypointTargetClass() in openApiParser.ts to read it.
    */
   memberAssertion?: unknown;
+  /**
+   * `1` on a to-one relation. API Platform also types some to-one relations as `Link` (e.g. a ManyToOne to an
+   * entity with its own item operation), and this is then the only thing telling them apart from a collection.
+   */
+  'owl:maxCardinality'?: number;
 }
 
 /**

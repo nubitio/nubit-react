@@ -327,11 +327,14 @@ export function parseHydraDoc(
         writeable,
         // Two independent signals, either sufficient: the owl:Restriction range-array
         // wrapper (isCollectionRange — the shape some API Platform configurations emit),
-        // or `@type: "Link"` (what this project's API Platform version actually emits —
-        // confirmed empirically: every *ToMany association is Link, every *ToOne is
-        // rdf:Property with the same string range). Neither is documented as *the*
-        // contract, so check both rather than gamble on which one a given backend uses.
-        isCollection: isCollectionRange(sp.property?.range) || propertyType === 'Link',
+        // or `@type: "Link"` (every *ToMany association is Link). Neither is documented as
+        // *the* contract, so check both rather than gamble on which one a given backend uses.
+        // A *ToOne can be Link too (seen on a ManyToOne to Product): `owl:maxCardinality: 1`
+        // marks it, and it must stay a single picker, or the form posts an array and API
+        // Platform answers "Nested documents … are not allowed".
+        isCollection:
+          isCollectionRange(sp.property?.range) ||
+          (propertyType === 'Link' && sp.property?.['owl:maxCardinality'] !== 1),
         // Read the translated label from the OUTER SupportedProperty wrapper
         // (sp.title / sp['hydra:title']), NOT from sp.property which only
         // carries the raw technical property name in its `label` field.

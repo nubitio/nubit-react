@@ -497,3 +497,81 @@ describe('entrypoint collections typed by memberAssertion', () => {
     expect(result['PriceList'].supportedOperations).not.toContain('POST');
   });
 });
+
+// ── to-one vs to-many relations ─────────────────────────────────────────────
+
+describe('parseHydraDoc relation cardinality', () => {
+  // Shape of nubit-erp's SubscriptionOfferPrice: a ManyToOne typed `Link` with owl:maxCardinality 1 next to one
+  // typed rdf:Property, and a OneToMany typed `Link` without a cardinality.
+  const doc: HydraApiDoc = {
+    '@context': '/api/contexts/Entrypoint',
+    '@id': '/api',
+    '@type': 'hydra:ApiDocumentation',
+    supportedClass: [
+      {
+        '@id': '#SubscriptionOfferPrice',
+        '@type': 'hydra:Class',
+        title: 'SubscriptionOfferPrice',
+        supportedProperty: [
+          {
+            '@type': 'SupportedProperty',
+            title: 'offer',
+            property: {
+              '@id': '#SubscriptionOfferPrice/offer',
+              '@type': 'rdf:Property',
+              label: 'offer',
+              range: '#SubscriptionOffer',
+              'owl:maxCardinality': 1,
+            },
+            readable: true,
+            writeable: true,
+            required: true,
+          },
+          {
+            '@type': 'SupportedProperty',
+            title: 'product',
+            property: {
+              '@id': '#SubscriptionOfferPrice/product',
+              '@type': 'Link',
+              label: 'product',
+              range: '#Product',
+              'owl:maxCardinality': 1,
+            },
+            readable: true,
+            writeable: true,
+            required: true,
+          },
+          {
+            '@type': 'SupportedProperty',
+            title: 'tags',
+            property: {
+              '@id': '#SubscriptionOfferPrice/tags',
+              '@type': 'Link',
+              label: 'tags',
+              range: '#Tag',
+            },
+            readable: true,
+            writeable: true,
+            required: false,
+          },
+        ],
+        supportedOperation: [],
+      },
+    ],
+  };
+
+  const field = (name: string) =>
+    parseHydraDoc(doc)['SubscriptionOfferPrice'].fields.find((f) => f.name === name);
+
+  it('keeps a Link with owl:maxCardinality 1 a single reference', () => {
+    expect(field('product')?.isCollection).toBe(false);
+  });
+
+  it('keeps an rdf:Property relation a single reference', () => {
+    expect(field('offer')?.isCollection).toBe(false);
+  });
+
+  it('still reads a Link without a cardinality as a collection', () => {
+    expect(field('tags')?.isCollection).toBe(true);
+  });
+});

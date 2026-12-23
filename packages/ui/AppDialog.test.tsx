@@ -2,7 +2,7 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { AppDialog } from './AppDialog';
 
 afterEach(cleanup);
@@ -258,5 +258,82 @@ describe('AppDialog flush and nested dialogs', () => {
     const css = readFileSync(join(process.cwd(), 'packages/ui/AppDialog.scss'), 'utf8');
     expect(css).toContain('.nb-dialog--flush > .nb-dialog__body');
     expect(css).not.toMatch(/\.nb-dialog--flush\s+\.nb-dialog__body/);
+  });
+});
+
+// ── focus after closing ───────────────────────────────────────────────────────
+
+describe('AppDialog focus after closing', () => {
+  const page = (open: boolean) => (
+    <>
+      <button type="button">Open</button>
+      <input aria-label="Elsewhere" />
+      <AppDialog title="Focus" open={open} onClose={noop}>
+        <input aria-label="Inside" />
+      </AppDialog>
+    </>
+  );
+  const openFromButton = async () => {
+    const view = render(page(false));
+    screen.getByText('Open').focus();
+    view.rerender(page(true));
+    const dialog = screen.getByRole('dialog');
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    return view;
+  };
+  const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  it('returns focus to the control that opened it', async () => {
+    const view = await openFromButton();
+    view.rerender(page(false));
+    await closed();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByText('Open')));
+  });
+
+  it('returns focus when it was closed from its scrim', async () => {
+    const view = await openFromButton();
+    document.querySelector<HTMLElement>('.nb-dialog__scrim')!.focus();
+    view.rerender(page(false));
+    await closed();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByText('Open')));
+  });
+
+  it('returns focus to its opener inside the dialog below', async () => {
+    const nested = (open: boolean) => (
+      <AppDialog title="Below" open onClose={noop}>
+        <button type="button">Open nested</button>
+        <AppDialog title="Above" open={open} onClose={noop}>
+          <input aria-label="Inside" />
+        </AppDialog>
+      </AppDialog>
+    );
+    const view = render(nested(false));
+    const opener = screen.getByText('Open nested');
+    opener.focus();
+    view.rerender(nested(true));
+    const above = screen.getByRole('dialog', { name: 'Above' });
+    await waitFor(() => expect(above.contains(document.activeElement)).toBe(true));
+    view.rerender(nested(false));
+    // The browser drops focus on the dialog below while this one closes.
+    screen.getByRole('dialog', { name: 'Below', hidden: true }).focus();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Above' })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('leaves focus alone when it already moved to another field', async () => {
+    const view = await openFromButton();
+    // jsdom has no closing animation: hold it open so that focus can move during it.
+    let finish = () => {};
+    const animation = { finished: new Promise<void>((done) => (finish = done)) };
+    const dialog = screen.getByRole('dialog');
+    dialog.getAnimations = () => [animation as unknown as Animation];
+    view.rerender(page(false));
+    const field = screen.getByLabelText('Elsewhere');
+    field.focus();
+    dialog.getAnimations = () => [];
+    finish();
+    await closed();
+    await new Promise((done) => setTimeout(done, 50));
+    expect(document.activeElement).toBe(field);
   });
 });

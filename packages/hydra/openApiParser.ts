@@ -144,6 +144,7 @@ export function normalizeRange(raw: unknown): string | undefined {
  */
 function mapOpenApiTypeToRange(prop: OpenApiProperty): string | undefined {
   if (prop.format === 'date-time') return 'xmls:dateTime';
+  if (prop.format === 'date') return 'xmls:date';
   switch (prop.type) {
     case 'integer':
       return 'xmls:integer';

@@ -14,8 +14,21 @@ export function getPrimitiveDisplay(value: unknown, yesLabel = 'Yes', noLabel = 
   return String(value);
 }
 
+/** A calendar day: `YYYY-MM-DD`, or how a backend without a day type sends it, as midnight UTC. */
+const CALENDAR_DAY = /^(\d{4}-\d{2}-\d{2})(?:T00:00(?::00(?:\.0+)?)?(?:Z|\+00:?00)?)?$/;
+
+/**
+ * A day has no zone, so it is shown as written. Read as an instant, midnight UTC is still the day
+ * before anywhere west of Greenwich. Any other time is an instant, shown on its day in the core zone.
+ */
 export function getDateDisplay(value: unknown): string {
   if (!value) return '';
+  const day = typeof value === 'string' ? CALENDAR_DAY.exec(value)?.[1] : undefined;
+  if (day) {
+    const midnight = new Date(`${day}T00:00:00Z`);
+    if (isNaN(midnight.getTime())) return String(value);
+    return midnight.toLocaleDateString(getCoreLocale(), { timeZone: 'UTC' });
+  }
   const d = value instanceof Date ? value : new Date(String(value));
   if (isNaN(d.getTime())) return String(value);
   return d.toLocaleDateString(getCoreLocale(), { timeZone: getCoreTimezone() });

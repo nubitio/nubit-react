@@ -53,6 +53,13 @@ export function ModalSurface({
     const active = document.activeElement;
     if (active instanceof HTMLElement && !container?.contains(active)) returnFocus.current = active;
   }, [open, container]);
+  // Focus returns once the closing animation ends. By then the person may already be typing in
+  // another field or dialog; taking focus from it would close its dropdown and lose the text.
+  const focusMovedOn = () => {
+    const active = document.activeElement;
+    const surface = container?.parentElement ?? container;
+    return !!active && active !== document.body && !!surface && !surface.contains(active);
+  };
   return (
     <Dialog.Root
       open={open}
@@ -86,7 +93,7 @@ export function ModalSurface({
           aria-label={ariaLabel}
           className={className}
           style={style}
-          finalFocus={restoreFocus ? () => returnFocus.current ?? true : false}
+          finalFocus={() => restoreFocus && !focusMovedOn() && (returnFocus.current ?? true)}
           initialFocus={initialFocus}
           onKeyDown={(event) => {
             if (event.key === 'Escape' && !event.defaultPrevented) {

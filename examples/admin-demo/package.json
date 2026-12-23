@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
-    "@fontsource/lexend": "^5.3.0",
+    "@fontsource/lexend": "^5.3.1",
     "@fontsource/syne": "^5.3.0",
     "@nubitio/core": "workspace:*",
     "@nubitio/devextreme": "workspace:*",

@@ -12,6 +12,7 @@ import {
   fileField,
   imageField,
   noneField,
+  dateField,
   datetimeField,
 } from '@nubitio/crud';
 import { pluralize, toDashCase } from './openApiParser';
@@ -69,7 +70,7 @@ function toLabel(name: string): string {
  * Returns a string tag that the caller can switch on; not the FieldType enum
  * directly (to keep this function pure / dependency-free of FieldBuilders).
  */
-type RangeTag = 'boolean' | 'dateTime' | 'integer' | 'decimal' | 'entity' | 'text';
+type RangeTag = 'boolean' | 'date' | 'dateTime' | 'integer' | 'decimal' | 'entity' | 'text';
 
 export function resolveRangeTag(range: string | undefined, propertyType: string): RangeTag {
   if (!range) return 'text';
@@ -78,6 +79,7 @@ export function resolveRangeTag(range: string | undefined, propertyType: string)
   if (range.startsWith('http://www.w3.org/2001/XMLSchema#')) {
     const local = range.split('#').pop() ?? '';
     if (local === 'boolean') return 'boolean';
+    if (local === 'date') return 'date';
     if (local === 'dateTime') return 'dateTime';
     if (local === 'integer') return 'integer';
     if (local === 'decimal' || local === 'float' || local === 'double') return 'decimal';
@@ -87,13 +89,15 @@ export function resolveRangeTag(range: string | undefined, propertyType: string)
 
   // Short-form xsd: prefix (standard XML Schema namespace, used by Hydra/JSON-LD)
   if (range === 'xsd:boolean') return 'boolean';
-  if (range === 'xsd:dateTime' || range === 'xsd:date') return 'dateTime';
+  if (range === 'xsd:date') return 'date';
+  if (range === 'xsd:dateTime') return 'dateTime';
   if (range === 'xsd:integer' || range === 'xsd:int' || range === 'xsd:long') return 'integer';
   if (range === 'xsd:decimal' || range === 'xsd:float' || range === 'xsd:double') return 'decimal';
   if (range === 'xsd:string') return 'text';
 
   // Short-form xmls: prefix (internal convention used by openApiParser for OpenAPI JSON docs)
   if (range === 'xmls:boolean') return 'boolean';
+  if (range === 'xmls:date') return 'date';
   if (range === 'xmls:dateTime') return 'dateTime';
   if (range === 'xmls:integer') return 'integer';
   if (range === 'xmls:decimal') return 'decimal';
@@ -299,7 +303,7 @@ function resolveEntityTextField(
  *  2. readable: false                  → skip (already filtered upstream, but defensive)
  *  3. writeable: false (display-only)  → noneField
  *  4. range resolves to 'boolean'      → switchField
- *  5. range resolves to 'dateTime'     → datetimeField
+ *  5. range resolves to 'dateTime'     → datetimeField; to 'date' (a day, no time) → dateField
  *  6. range resolves to 'integer'      → numberField with precision(0)
  *  7. range resolves to 'decimal'      → numberField
  *  8. range resolves to 'entity' OR propertyType === 'Link' → entityField
@@ -543,6 +547,17 @@ export function mapHydraSchemaToFields(
       const built = datetimeField().name(name).label(label).required(required).build();
       const field: Field = { ...built, filterable };
       stampMappingReason(field, 'rule-5 dateTime', applyCrudHints(field, fieldSchema.crudHints));
+      fields.push(field);
+      continue;
+    }
+
+    // Rule 5 — a calendar day → dateField. It starts on today only when it is required: an optional
+    // day ("valid until") filled in by itself would mean something nobody chose.
+    if (tag === 'date') {
+      const builder = dateField().name(name).label(label).required(required);
+      const built = (required ? builder : builder.defaultValue(undefined)).build();
+      const field: Field = { ...built, filterable };
+      stampMappingReason(field, 'rule-5 date', applyCrudHints(field, fieldSchema.crudHints));
       fields.push(field);
       continue;
     }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FieldType } from '@nubitio/crud';
 import { mapHydraSchemaToFields } from './HydraToFieldMapper';
 import type { HydraFieldSchema, HydraResourceSchema } from './types';
 
@@ -383,5 +384,31 @@ describe('x-crud entity relation display field', () => {
       'COT-000001',
     );
     expect(field?.formatter?.({ value: null } as never)).toBe('');
+  });
+});
+
+describe('days and instants', () => {
+  it.each(['xsd:date', 'xmls:date', 'http://www.w3.org/2001/XMLSchema#date'])(
+    'maps %s to a day, empty at first when optional',
+    (range) => {
+      const [validUntil, issuedOn] = mapHydraSchemaToFields(
+        schemaWith([
+          { name: 'validUntil', range },
+          { name: 'issuedOn', range, required: true },
+        ]),
+      ).filter((field) => !field.isIdentity);
+
+      expect(validUntil.type).toBe(FieldType.DATE);
+      expect(validUntil.defaultValue).toBeUndefined();
+      expect(issuedOn.type).toBe(FieldType.DATE);
+      expect(issuedOn.defaultValue).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    },
+  );
+
+  it('keeps a date-time as an instant', () => {
+    const fields = mapHydraSchemaToFields(
+      schemaWith([{ name: 'createdAt', range: 'xsd:dateTime' }]),
+    );
+    expect(fields.find((field) => field.name === 'createdAt')?.type).toBe(FieldType.DATETIME);
   });
 });

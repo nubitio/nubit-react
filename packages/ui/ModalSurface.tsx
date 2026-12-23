@@ -55,10 +55,12 @@ export function ModalSurface({
   }, [open, container]);
   // Focus returns once the closing animation ends. By then the person may already be typing in
   // another field or dialog; taking focus from it would close its dropdown and lose the text.
+  // Focus on something that holds the opener (the page, the dialog below) was not a choice.
   const focusMovedOn = () => {
     const active = document.activeElement;
     const surface = container?.parentElement ?? container;
-    return !!active && active !== document.body && !!surface && !surface.contains(active);
+    if (!active || active === document.body || active.contains(returnFocus.current)) return false;
+    return !!surface && !surface.contains(active);
   };
   return (
     <Dialog.Root

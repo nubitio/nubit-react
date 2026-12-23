@@ -298,6 +298,28 @@ describe('AppDialog focus after closing', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByText('Open')));
   });
 
+  it('returns focus to its opener inside the dialog below', async () => {
+    const nested = (open: boolean) => (
+      <AppDialog title="Below" open onClose={noop}>
+        <button type="button">Open nested</button>
+        <AppDialog title="Above" open={open} onClose={noop}>
+          <input aria-label="Inside" />
+        </AppDialog>
+      </AppDialog>
+    );
+    const view = render(nested(false));
+    const opener = screen.getByText('Open nested');
+    opener.focus();
+    view.rerender(nested(true));
+    const above = screen.getByRole('dialog', { name: 'Above' });
+    await waitFor(() => expect(above.contains(document.activeElement)).toBe(true));
+    view.rerender(nested(false));
+    // The browser drops focus on the dialog below while this one closes.
+    screen.getByRole('dialog', { name: 'Below', hidden: true }).focus();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Above' })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
   it('leaves focus alone when it already moved to another field', async () => {
     const view = await openFromButton();
     // jsdom has no closing animation: hold it open so that focus can move during it.

@@ -1,5 +1,11 @@
 import { getCoreLocale } from '@nubitio/core';
-import type { PivotGroupInterval, PivotGroupSpec, PivotRow, PivotValue } from '../types';
+import type {
+  PivotField,
+  PivotGroupInterval,
+  PivotGroupSpec,
+  PivotRow,
+  PivotValue,
+} from '../types';
 
 interface DateParts {
   year: number;
@@ -174,6 +180,65 @@ export function compareValues(a: PivotValue, b: PivotValue): number {
   if (typeof a === 'number' && typeof b === 'number') return a - b;
   if (typeof a === 'boolean' && typeof b === 'boolean') return a === b ? 0 : a ? 1 : -1;
   return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+}
+
+/** Text of a field's header value: its own `customizeText`, or the default one. */
+export function fieldValueText(field: PivotField, value: PivotValue, emptyText: string): string {
+  return field.customizeText && value !== null
+    ? field.customizeText(value)
+    : groupText(value, field.groupInterval, field.dataType, emptyText);
+}
+
+/** The period right before a header value, for a date field. */
+export interface PreviousPeriod {
+  value: PivotValue;
+  /** It belongs to the previous parent header: December, seen from January. */
+  inPreviousParent: boolean;
+  /** The value names one period of the calendar (2026-03), not one of every year (March). */
+  absolute: boolean;
+}
+
+const PERIODS_PER_PARENT = { quarter: [1, 4], month: [1, 12], dayOfWeek: [0, 6] } as const;
+
+/** `null` when the field has no calendar order of its own (text, numbers). */
+export function previousPeriod(
+  value: PivotValue,
+  interval: PivotGroupInterval | undefined,
+  dataType: string | undefined,
+): PreviousPeriod | null {
+  if (value === null) return null;
+  const unit = interval ?? (dataType === 'date' ? 'date' : undefined);
+  const within = (previous: PivotValue, absolute: boolean) => ({
+    value: previous,
+    inPreviousParent: false,
+    absolute,
+  });
+  switch (unit) {
+    case 'year':
+      return within(Number(value) - 1, true);
+    case 'quarter':
+    case 'month':
+    case 'dayOfWeek': {
+      const [first, last] = PERIODS_PER_PARENT[unit];
+      return Number(value) === first
+        ? { value: last, inPreviousParent: true, absolute: false }
+        : within(Number(value) - 1, false);
+    }
+    case 'yearMonth': {
+      const [year, month] = String(value).split('-').map(Number);
+      const before = new Date(Date.UTC(year ?? 0, (month ?? 1) - 2, 1));
+      return within(`${before.getUTCFullYear()}-${pad(before.getUTCMonth() + 1)}`, true);
+    }
+    case 'date': {
+      const parts = dateParts(value);
+      if (!parts) return null;
+      const before = new Date(Date.UTC(parts.year, parts.month - 1, parts.day - 1));
+      return within(before.toISOString().slice(0, 10), true);
+    }
+    default:
+      // A day of the month does not say how long the month before it was.
+      return null;
+  }
 }
 
 /** Stable key of a header path, used for expansion state and cell lookups. */

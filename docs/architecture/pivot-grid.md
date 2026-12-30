@@ -81,12 +81,19 @@ A field is a row or column header, a filter or a value, depending on the area it
   evaluated at every level, so a margin percentage is right on subtotals too, and it may read a
   value that is not on screen (even one declared `visible: false`). Ask for the inputs before
   branching on them: the grid finds what a formula reads by running it once.
+- **Variations.** "Difference from previous" on a date field compares with the period right before in
+  the calendar, whatever the sort order, and is empty when that period has no data: April is never
+  compared with January because February and March are missing. `allowCrossGroupCalculation` lets
+  January look at December of the previous year. Other fields compare with the column before.
 - **Presentation.** `format`, `summaryDisplayMode`, `runningTotal`, `sortOrder`, `sortBySummary`,
   `expanded`, `showTotals`, `customizeText`, `width`.
 
 Grid-level layout: `rowHeaderLayout` (`standard` or `tree`), `dataFieldArea` (`column` or `row`),
 `showTotalsPrior`, and the four `show…Totals` switches. `cellStyle` and `renderCell` give
 conditional formatting; `allowFieldChanges={false}` freezes the layout for a fixed report.
+
+`exportDetails={[{ label: 'Periodo', value: 'Enero 2026' }]}` writes what the numbers cover above the
+table of the exported workbook, followed by the filters in force. The CSV stays a plain table.
 
 ## Remote data
 
@@ -98,6 +105,23 @@ const source: PivotDataSource = {
   drillDown: (query) => http.post('/api/pivot/sales/rows', query).then((r) => r.data),
 };
 ```
+
+Keep the source in a `useMemo` that depends on what it closes over: a new source object is new data
+and the grid loads again (that is how a date range outside the grid takes effect). A source written
+inline needs a `key` that names its data instead:
+
+```tsx
+<PivotGrid
+  fields={fields}
+  dataSource={{
+    key: `sales:${from}:${to}`,
+    load: (query, signal) => load(from, to, query, signal),
+  }}
+/>
+```
+
+The `signal` is aborted when the fields, the filters or the source change and when the grid leaves
+the page. Pass it on, so the server stops working on a table nobody will see.
 
 `load` receives a `PivotQuery` and answers with the finest groups, one per combination of the
 fields in the row and column areas: in SQL terms, `GROUP BY query.groupBy` with `query.measures`,
@@ -124,12 +148,14 @@ Rules for the server:
 
 - The grid builds every subtotal and grand total by merging these groups, so an `avg` must come
   back as `{ sum, count }`, never as a finished average; `min` / `max` as `{ min, max }` or a
-  number; `sum` and `count` as a number.
+  number; `sum` and `count` as a number. Decimal text (`"123.45"`, what databases return for money)
+  is read as a number.
 - Group values must match what the grid computes for the same interval: `year` → `2026`,
   `quarter` → `1`-`4`, `month` → `1`-`12`, `yearMonth` → `"2026-03"`, `date` → `"2026-03-01"`,
   `day` → `1`-`31`, `dayOfWeek` → `0` (Sunday) - `6`, a numeric interval → the bucket's lower bound.
   A missing value is `null`.
-- The values of a header filter are asked with the same call: one `groupBy` entry, no measures.
+- The values of a header filter are asked with the same call: one `groupBy` entry, no measures. A
+  field with thousands of values deserves `values` instead (below).
 - Expanding, collapsing and sorting never call the server again; only a change of fields, values
   or filters does.
 - Treat `dataField` as an identifier to look up in an allow-list of the dataset, never as SQL.
@@ -138,6 +164,24 @@ Because the finest groups travel to the browser, keep high-cardinality fields (a
 a customer with tens of thousands of values) out of a pivot dataset or behind a filter: a pivot
 with 200,000 local rows opens in about half a second, but the number of groups is what the browser
 holds.
+
+### Searching filter values and paging the detail
+
+```ts
+const source: PivotDataSource = {
+  load,
+  // { field, filters, search, limit } → { values, hasMore }
+  values: (query, signal) =>
+    http.post('/api/pivot/sales/values', query, { signal }).then((r) => r.data),
+  // { conditions, filters, measure, offset, limit } → { rows, total }
+  drillDown: (query, signal) =>
+    http.post('/api/pivot/sales/rows', query, { signal }).then((r) => r.data),
+};
+```
+
+With `values` the header filter searches on the server as the user types. `drillDown` may answer with
+every row, or with the page `offset` / `limit` ask for and the `total`; then the dialog brings the
+rest with **Show more**.
 
 ### Level by level
 

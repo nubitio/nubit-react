@@ -1,11 +1,13 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { StrictMode } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { pivotCsv, pivotSheet } from './export/exportPivot';
+import { filterDetails, pivotCsv, pivotSheet } from './export/exportPivot';
 import { writeXlsx } from './export/xlsx';
 import { PivotGrid } from './PivotGrid';
+import { resolveFields } from './state';
 import { ES_PIVOT_STRINGS } from './strings';
 import type { PivotModel } from './engine/model';
-import type { PivotDataSource, PivotField, PivotRow, PivotState } from './types';
+import type { PivotDataSource, PivotField, PivotGroupRecord, PivotRow, PivotState } from './types';
 import { usePivot } from './usePivot';
 
 const SALES: PivotRow[] = [
@@ -208,6 +210,105 @@ describe('PivotGrid', () => {
     // No drill-down without a source that can answer it.
     fireEvent.doubleClick(screen.getAllByRole('gridcell')[0]!);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('remote source', () => {
+  const REGIONS: PivotField[] = [
+    { dataField: 'region', caption: 'Region', area: 'row' },
+    { dataField: 'amount', caption: 'Sales', area: 'data' },
+  ];
+  const answering = (value: number | string, key?: string) => ({
+    key,
+    load: vi.fn<PivotDataSource['load']>(async () => [{ keys: ['North'], values: [value] }]),
+  });
+
+  it('loads again when the source changes, and cancels what it no longer needs', async () => {
+    const january = { load: vi.fn<PivotDataSource['load']>(() => new Promise(() => {})) };
+    const february = answering(200);
+    const { rerender, unmount } = render(<PivotGrid fields={REGIONS} dataSource={january} />);
+    const signal = january.load.mock.calls[0]![1]!;
+    expect(signal.aborted).toBe(false);
+    rerender(<PivotGrid fields={REGIONS} dataSource={february} />);
+    expect(signal.aborted).toBe(true);
+    await waitFor(() => expect(cellTexts()).toEqual([['200'], ['200']]));
+    unmount();
+    expect(february.load.mock.calls[0]![1]!.aborted).toBe(true);
+  });
+
+  it('ignores a late answer of the previous source', async () => {
+    let answer: (groups: PivotGroupRecord[]) => void = () => {};
+    const slow = { load: () => new Promise<PivotGroupRecord[]>((resolve) => (answer = resolve)) };
+    const { rerender } = render(<PivotGrid fields={REGIONS} dataSource={slow} />);
+    rerender(<PivotGrid fields={REGIONS} dataSource={answering(2)} />);
+    await waitFor(() => expect(cellTexts()).toEqual([['2'], ['2']]));
+    await act(async () => answer([{ keys: ['North'], values: [1] }]));
+    expect(cellTexts()).toEqual([['2'], ['2']]);
+  });
+
+  it('follows the key of a source written inline', async () => {
+    const first = answering(1, 'sales|2026-01');
+    const same = answering(2, 'sales|2026-01');
+    const next = answering(3, 'sales|2026-02');
+    const { rerender } = render(<PivotGrid fields={REGIONS} dataSource={first} />);
+    await waitFor(() => expect(cellTexts()).toEqual([['1'], ['1']]));
+    rerender(<PivotGrid fields={REGIONS} dataSource={same} />);
+    expect(same.load).not.toHaveBeenCalled();
+    rerender(<PivotGrid fields={REGIONS} dataSource={next} />);
+    await waitFor(() => expect(cellTexts()).toEqual([['3'], ['3']]));
+  });
+
+  it('loads once mounted twice in strict mode', async () => {
+    render(
+      <StrictMode>
+        <PivotGrid fields={REGIONS} dataSource={answering('123.45')} />
+      </StrictMode>,
+    );
+    await waitFor(() => expect(cellTexts()).toEqual([['123.45'], ['123.45']]));
+  });
+
+  it('searches the values of a filter on the server', async () => {
+    const values = vi.fn<NonNullable<PivotDataSource['values']>>(async ({ search }) =>
+      search ? { values: ['South'], hasMore: false } : { values: ['East', 'North'], hasMore: true },
+    );
+    const source = { ...answering(5), values };
+    const onStateChange = vi.fn();
+    render(<PivotGrid fields={REGIONS} dataSource={source} onStateChange={onStateChange} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Filter Region/ }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByRole('checkbox', { name: 'East' });
+    expect(within(dialog).getByText(/There are more values/)).toBeTruthy();
+    // Nothing at all, then only what the search finds.
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Select all' }));
+    expect(within(dialog).getByRole('button', { name: 'Apply' })).toHaveProperty('disabled', true);
+    fireEvent.change(within(dialog).getByRole('searchbox'), { target: { value: 'sou' } });
+    fireEvent.click(await within(dialog).findByRole('checkbox', { name: 'South' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' }));
+    expect(values.mock.calls.at(-1)![0]).toMatchObject({ field: { id: 'region' }, search: 'sou' });
+    expect(onStateChange.mock.calls.at(-1)![0].fields.region).toMatchObject({
+      filterType: 'include',
+      filterValues: ['South'],
+    });
+  });
+
+  it('brings the rows behind a cell by pages', async () => {
+    const rows = Array.from({ length: 450 }, (_, index) => ({ ticket: `T${index}` }));
+    const drillDown = vi.fn<NonNullable<PivotDataSource['drillDown']>>(
+      async ({ offset = 0, limit = 0 }) => ({
+        rows: rows.slice(offset, offset + limit),
+        total: rows.length,
+      }),
+    );
+    render(<PivotGrid fields={REGIONS} dataSource={{ ...answering(5), drillDown }} />);
+    await waitFor(() => expect(cellTexts()).toHaveLength(2));
+    fireEvent.doubleClick(screen.getAllByRole('gridcell')[0]!);
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText('Showing 300 of 450 records');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Show more' }));
+    await within(dialog).findByText('450 records');
+    expect(within(dialog).getByText('T449')).toBeTruthy();
+    expect(drillDown.mock.calls.map(([query]) => query.offset)).toEqual([0, 300]);
+    expect(within(dialog).queryByRole('button', { name: 'Show more' })).toBeNull();
   });
 });
 
@@ -450,6 +551,29 @@ describe('export', () => {
     );
     expect([sheet.frozenRows, sheet.frozenColumns]).toEqual([1, 2]);
     expect(sheet.rows[1]![2]?.style?.numberFormat).toBe('#,##0');
+  });
+
+  it('says above the table what the numbers cover', () => {
+    const resolved = resolveFields(FIELDS, {
+      fields: { region: { filterType: 'exclude', filterValues: ['North', null] } },
+      rowExpansion: {},
+      columnExpansion: {},
+    });
+    const details = [
+      { label: 'Periodo', value: 'Enero 2026' },
+      ...filterDetails(resolved, ES_PIVOT_STRINGS),
+    ];
+    const model = modelOf({ fields: {}, rowExpansion: { '["North"]': true }, columnExpansion: {} });
+    const sheet = pivotSheet(model, { details });
+    expect(sheet.rows.slice(0, 3).map((row) => row.map((cell) => cell?.value))).toEqual([
+      ['Periodo', 'Enero 2026'],
+      ['Region', 'Todos menos North, (vacío)'],
+      [],
+    ]);
+    expect(sheet.rows[3]![2]?.value).toBe('2026');
+    expect(sheet.merges).toContainEqual([4, 0, 5, 0]);
+    expect(sheet.frozenRows).toBe(4);
+    expect(pivotCsv(model, { details })).toBe(pivotCsv(model));
   });
 
   it('produces a zip a spreadsheet can open', () => {

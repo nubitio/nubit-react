@@ -257,6 +257,65 @@ describe('display modes', () => {
     expect(percent.model.cell(1, 1)?.text).toBe('41.7%');
   });
 
+  it('compares a date with the period before it, not with the column before it', () => {
+    const variation = (intervals: Array<'year' | 'quarter' | 'month' | 'yearMonth' | 'date'>) => {
+      const rows = [
+        ['2025-12-31', 80],
+        ['2026-01-01', 100],
+        ['2026-03-10', 50],
+        ['2026-04-10', 150],
+      ].map(([date, amount]) => ({ date, amount }));
+      const { model } = pivot(
+        EMPTY_PIVOT_STATE,
+        [
+          ...intervals.map((groupInterval): PivotField => ({
+            dataField: 'date',
+            caption: groupInterval,
+            dataType: 'date',
+            groupInterval,
+            area: 'column',
+            expanded: true,
+            sortOrder: 'desc',
+            showTotals: false,
+          })),
+          {
+            dataField: 'amount',
+            caption: 'Sales',
+            area: 'data',
+            summaryDisplayMode: 'absoluteVariation',
+            allowCrossGroupCalculation: true,
+          },
+        ],
+        {},
+        rows,
+      );
+      const grand = model.cube.rowRoot;
+      return model.columns.leaves
+        .filter((leaf) => leaf.kind === 'value')
+        .map((leaf) => model.cube.value(grand, leaf.node, 0));
+    };
+    // April, March, (no February), January, December: newest first.
+    expect(variation(['yearMonth'])).toEqual([100, null, 20, null]);
+    expect(variation(['year', 'month'])).toEqual([100, null, 20, null]);
+    expect(variation(['year', 'quarter', 'month'])).toEqual([100, null, 20, null]);
+    expect(variation(['yearMonth', 'date'])).toEqual([null, null, 20, null]);
+  });
+
+  it('keeps the cents of a long sum and reads decimals written as text', () => {
+    const rows = Array.from({ length: 200000 }, () => ({ region: 'North', amount: 0.1 }));
+    expect(pivot(EMPTY_PIVOT_STATE, FIELDS.slice(0, 1).concat(FIELDS[5]!), {}, rows).grid).toEqual([
+      [20000],
+      [20000],
+    ]);
+    expect(accumulatorFromRemote('123.45', 'sum').sum).toBe(123.45);
+    expect(accumulatorFromRemote('7', 'count').count).toBe(7);
+    expect(accumulatorFromRemote({ sum: '10.50', count: '2' }, 'avg')).toMatchObject({
+      sum: 10.5,
+      count: 2,
+    });
+    expect(accumulatorFromRemote('', 'sum').count).toBe(0);
+  });
+
   it('accumulates along the row and down the column', () => {
     expect(
       pivot(EMPTY_PIVOT_STATE, withMode({ runningTotal: 'row' })).grid[1]!.slice(0, 2),

@@ -6,7 +6,7 @@ import {
   mergeAccumulator,
   type Accumulator,
 } from './accumulator';
-import { compareValues, groupText, pathKey } from './grouping';
+import { compareValues, fieldValueText, pathKey, previousPeriod } from './grouping';
 import type { GroupRecord } from './local';
 
 export interface HeaderNode {
@@ -101,11 +101,7 @@ class Axis {
     const level = path.length;
     const resolved = level > 0 ? this.fields[level - 1] : undefined;
     const text =
-      !resolved || level === 0
-        ? ''
-        : resolved.field.customizeText && value !== null
-          ? resolved.field.customizeText(value)
-          : groupText(value, resolved.field.groupInterval, resolved.field.dataType, this.emptyText);
+      !resolved || level === 0 ? '' : fieldValueText(resolved.field, value, this.emptyText);
     const node: HeaderNode = {
       id: this.nextId++,
       key: pathKey(path),
@@ -167,6 +163,37 @@ function previousNode(node: HeaderNode, cross: boolean): HeaderNode | null {
   let uncle = previousNode(parent, true);
   while (uncle && uncle.children.length === 0) uncle = previousNode(uncle, true);
   return uncle ? (uncle.children[uncle.children.length - 1] ?? null) : null;
+}
+
+/**
+ * The header a variation compares with. For a date field it is the period right before, wherever
+ * the sort order put it, and nothing when that period has no data: April is never compared with
+ * January because February and March are empty.
+ */
+function baselineNode(
+  node: HeaderNode,
+  fields: ResolvedField[],
+  cross: boolean,
+): HeaderNode | null {
+  const field = fields[node.level - 1]?.field;
+  const period = field ? previousPeriod(node.value, field.groupInterval, field.dataType) : null;
+  const { parent } = node;
+  if (!field || !period || !parent) return previousNode(node, cross);
+  const find = (owner: HeaderNode | null) =>
+    owner?.children.find((child) => child.value === period.value) ?? null;
+  const above = fields[parent.level - 1]?.field;
+  // April hangs from the second quarter and March from the first.
+  const opensQuarter =
+    field.groupInterval === 'month' &&
+    above?.groupInterval === 'quarter' &&
+    Number(node.value) % 3 === 1;
+  const inParent = period.inPreviousParent || opensQuarter ? null : find(parent);
+  if (inParent || !cross || above?.dataType !== 'date') return inParent;
+  // Only a value that names its period by itself (2026-03, not "March") may be looked up in the
+  // previous parent without having to be the first of its own.
+  return period.inPreviousParent || opensQuarter || period.absolute
+    ? find(baselineNode(parent, fields, true))
+    : null;
 }
 
 /**
@@ -306,7 +333,7 @@ export function buildCube(input: CubeInput): PivotCube {
         return current;
       case 'absoluteVariation':
       case 'percentVariation': {
-        const previous = previousNode(column, cross);
+        const previous = baselineNode(column, columnFields, cross);
         const before = previous ? runningValue(row, previous, measure) : null;
         if (current === null || before === null) return null;
         return resolved.summaryDisplayMode === 'absoluteVariation'

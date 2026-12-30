@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppDialog, Button, Checkbox, Spinner, TextField } from '@nubitio/ui';
 import { pathKey } from './engine/grouping';
 import type { ResolvedField } from './state';
@@ -10,12 +10,23 @@ export interface PivotHeaderFilterProps {
   field: ResolvedField;
   strings: PivotStrings;
   loadOptions: (fieldId: string) => Promise<PivotFilterOption[]>;
+  /** Searches the values on the server; `null` when `loadOptions` has them all. */
+  searchOptions?:
+    | ((
+        fieldId: string,
+        search: string,
+        signal?: AbortSignal,
+      ) => Promise<{ options: PivotFilterOption[]; hasMore: boolean }>)
+    | null;
   onApply: (type: 'include' | 'exclude', values: PivotValue[] | null) => void;
   onClose: () => void;
 }
 
 /** Values shown at once; the search narrows the rest down. */
 const VISIBLE_LIMIT = 400;
+
+/** Pause in the typing before the server is asked. */
+const SEARCH_DELAY = 250;
 
 const keyOf = (value: PivotValue) => pathKey([value]);
 
@@ -24,84 +35,113 @@ export function PivotHeaderFilter({
   field,
   strings,
   loadOptions,
+  searchOptions = null,
   onApply,
   onClose,
 }: PivotHeaderFilterProps) {
   const [options, setOptions] = useState<PivotFilterOption[] | null>(null);
+  const [hasMore, setHasMore] = useState(false);
   const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState('');
-  // Keys the user switched off. Starts from the stored filter once the values arrive.
-  const [off, setOff] = useState<Set<string> | null>(null);
+  // The values listed one by one: the ones that take part (`include`) or the ones left out. It
+  // never needs the whole list, which a searchable source does not hand over.
+  const [type, setType] = useState<'include' | 'exclude'>(() =>
+    field.filterValues?.length ? field.filterType : 'exclude',
+  );
+  const [listed, setListed] = useState<Map<string, PivotValue>>(
+    () => new Map((field.filterValues ?? []).map((value) => [keyOf(value), value])),
+  );
+  const remote = searchOptions !== null;
+  const asked = remote ? search.trim() : '';
+  const searchOnServer = useRef(searchOptions);
+  const loadAll = useRef(loadOptions);
 
   useEffect(() => {
-    let cancelled = false;
-    loadOptions(field.id).then(
-      (loaded) => {
-        if (cancelled) return;
-        const stored = new Set((field.filterValues ?? []).map(keyOf));
-        const initial = new Set<string>();
-        if (stored.size > 0) {
-          for (const option of loaded) {
-            const key = keyOf(option.value);
-            if (stored.has(key) !== (field.filterType === 'include')) initial.add(key);
-          }
-        }
-        setOptions(loaded);
-        setOff(initial);
-      },
+    const abort = new AbortController();
+    const { signal } = abort;
+    const load = async () => {
+      if (searchOnServer.current) {
+        return searchOnServer.current(field.id, asked, signal);
+      }
+      return { options: await loadAll.current(field.id), hasMore: false };
+    };
+    const timer = setTimeout(
       () => {
-        if (!cancelled) setFailed(true);
+        load().then(
+          (page) => {
+            if (signal.aborted) return;
+            setOptions(page.options);
+            setHasMore(page.hasMore);
+            setFailed(false);
+          },
+          () => {
+            if (!signal.aborted) setFailed(true);
+          },
+        );
       },
+      asked ? SEARCH_DELAY : 0,
     );
     return () => {
-      cancelled = true;
+      clearTimeout(timer);
+      abort.abort();
     };
-    // Loaded once per opening: the dialog is mounted for one field and unmounted on close.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [field.id]);
+  }, [field.id, asked]);
 
   const matches = useMemo(() => {
     const needle = search.trim().toLocaleLowerCase();
     if (!options) return [];
-    return needle
+    // The server already searched, by its own rules.
+    return needle && !remote
       ? options.filter((option) => option.text.toLocaleLowerCase().includes(needle))
       : options;
-  }, [options, search]);
+  }, [options, search, remote]);
   const shown = matches.slice(0, VISIBLE_LIMIT);
-  const allOn = off !== null && matches.every((option) => !off.has(keyOf(option.value)));
-  const someOn = off !== null && matches.some((option) => !off.has(keyOf(option.value)));
+  const isOn = (option: PivotFilterOption) =>
+    listed.has(keyOf(option.value)) === (type === 'include');
+  // With values still on the server, "all" is only true when nothing is left out.
+  const wholeList = remote && !asked;
+  const allOn = wholeList
+    ? type === 'exclude' && listed.size === 0
+    : matches.length > 0 && matches.every(isOn);
+  const someOn = wholeList ? type === 'exclude' || listed.size > 0 : matches.some(isOn);
+  const nothingOn = remote
+    ? type === 'include' && listed.size === 0
+    : options !== null && !options.some(isOn);
 
-  const toggle = (value: PivotValue) => {
-    const next = new Set(off);
-    const key = keyOf(value);
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
-    setOff(next);
+  const set = (changed: PivotFilterOption[], on: boolean) => {
+    const next = new Map(listed);
+    for (const { value } of changed) {
+      if (on === (type === 'include')) next.set(keyOf(value), value);
+      else next.delete(keyOf(value));
+    }
+    setListed(next);
   };
   const toggleAll = () => {
-    const next = new Set(off);
-    for (const option of matches) {
-      if (allOn) next.add(keyOf(option.value));
-      else next.delete(keyOf(option.value));
-    }
-    setOff(next);
+    if (wholeList) {
+      setType(allOn ? 'include' : 'exclude');
+      setListed(new Map());
+    } else set(matches, !allOn);
   };
   const apply = () => {
-    if (!options || !off) return;
-    const excluded = options.filter((option) => off.has(keyOf(option.value)));
-    const included = options.filter((option) => !off.has(keyOf(option.value)));
-    if (excluded.length === 0) onApply('include', null);
-    // Store the shorter list: it survives new values showing up in the data the way the user means.
-    else if (included.length <= excluded.length)
-      onApply(
-        'include',
-        included.map((o) => o.value),
-      );
-    else
-      onApply(
-        'exclude',
-        excluded.map((o) => o.value),
-      );
+    if (!options) return;
+    if (remote) {
+      onApply(type, listed.size > 0 ? [...listed.values()] : null);
+    } else {
+      const excluded = options.filter((option) => !isOn(option));
+      const included = options.filter(isOn);
+      if (excluded.length === 0) onApply('include', null);
+      // Store the shorter list: it survives new values showing up in the data the way the user means.
+      else if (included.length <= excluded.length)
+        onApply(
+          'include',
+          included.map((o) => o.value),
+        );
+      else
+        onApply(
+          'exclude',
+          excluded.map((o) => o.value),
+        );
+    }
     onClose();
   };
 
@@ -124,11 +164,7 @@ export function PivotHeaderFilter({
             {strings.clearFilter}
           </Button>
           <Button onClick={onClose}>{strings.cancel}</Button>
-          <Button
-            variant="primary"
-            onClick={apply}
-            disabled={!options || (off !== null && !someOn && !search)}
-          >
+          <Button variant="primary" onClick={apply} disabled={!options || nothingOn}>
             {strings.apply}
           </Button>
         </>
@@ -136,7 +172,7 @@ export function PivotHeaderFilter({
     >
       {failed ? (
         <p className="nb-pivot-filter__note">{strings.loadError}</p>
-      ) : !options || !off ? (
+      ) : !options ? (
         <div className="nb-pivot-filter__loading">
           <Spinner />
         </div>
@@ -165,8 +201,8 @@ export function PivotHeaderFilter({
                   <li key={keyOf(option.value)}>
                     <Checkbox
                       label={option.text}
-                      checked={!off.has(keyOf(option.value))}
-                      onChange={() => toggle(option.value)}
+                      checked={isOn(option)}
+                      onChange={() => set([option], !isOn(option))}
                     />
                   </li>
                 ))}
@@ -175,6 +211,8 @@ export function PivotHeaderFilter({
                 <p className="nb-pivot-filter__note">
                   {strings.detailsCount(shown.length, matches.length)}
                 </p>
+              ) : hasMore ? (
+                <p className="nb-pivot-filter__note">{strings.moreValues}</p>
               ) : null}
             </>
           )}

@@ -3,6 +3,8 @@ import type { PivotCustomSummary, PivotPartial, PivotSummaryType } from '../type
 /** Running aggregate of one measure in one cell. Mergeable, so totals come from their parts. */
 export interface Accumulator {
   sum: number;
+  /** What rounding took from `sum` so far: 200,000 times 0.10 is 20,000, not 20,000.00000002. */
+  carry?: number;
   count: number;
   min: number | null;
   max: number | null;
@@ -16,6 +18,22 @@ const lower = (a: number | null, b: number | null) =>
 const higher = (a: number | null, b: number | null) =>
   a === null ? b : b === null ? a : Math.max(a, b);
 
+/** Neumaier's compensated sum: money keeps its cents however many rows are added. */
+function addTo(acc: Accumulator, value: number, carry = 0): void {
+  const total = acc.sum + value;
+  const lost =
+    Math.abs(acc.sum) >= Math.abs(value) ? acc.sum - total + value : value - total + acc.sum;
+  acc.carry = (acc.carry ?? 0) + lost + carry;
+  acc.sum = total;
+}
+
+/** A number as a server writes it: databases return decimals as text (`"123.45"`). */
+function toNumber(value: number | string | null | undefined): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : null;
+}
+
 /** Adds one raw value of a local row. A missing `dataField` counts the row itself. */
 export function stepAccumulator(acc: Accumulator, raw: unknown, countsRows: boolean): void {
   if (countsRows) {
@@ -26,7 +44,7 @@ export function stepAccumulator(acc: Accumulator, raw: unknown, countsRows: bool
   acc.count += 1;
   const numeric = typeof raw === 'number' ? raw : Number(raw);
   if (!Number.isFinite(numeric)) return;
-  acc.sum += numeric;
+  addTo(acc, numeric);
   acc.min = lower(acc.min, numeric);
   acc.max = higher(acc.max, numeric);
 }
@@ -36,7 +54,7 @@ export function mergeAccumulator(
   source: Accumulator,
   custom?: PivotCustomSummary,
 ): void {
-  target.sum += source.sum;
+  addTo(target, source.sum, source.carry);
   target.count += source.count;
   target.min = lower(target.min, source.min);
   target.max = higher(target.max, source.max);
@@ -50,26 +68,29 @@ export function mergeAccumulator(
 
 /** Reads what a remote source returned for one measure of one group. */
 export function accumulatorFromRemote(
-  value: number | null | PivotPartial | undefined,
+  value: number | string | null | PivotPartial | undefined,
   summaryType: PivotSummaryType,
 ): Accumulator {
   const acc = emptyAccumulator();
   if (value === null || value === undefined) return acc;
-  if (typeof value === 'number') {
+  if (typeof value === 'number' || typeof value === 'string') {
+    const numeric = toNumber(value);
+    if (numeric === null) return acc;
     if (summaryType === 'count') {
-      acc.count = value;
+      acc.count = numeric;
     } else {
-      acc.sum = value;
+      acc.sum = numeric;
       acc.count = 1;
-      acc.min = value;
-      acc.max = value;
+      acc.min = numeric;
+      acc.max = numeric;
     }
     return acc;
   }
-  acc.sum = value.sum ?? 0;
-  acc.count = value.count ?? (value.sum !== undefined ? 1 : 0);
-  acc.min = value.min ?? null;
-  acc.max = value.max ?? null;
+  const sum = toNumber(value.sum);
+  acc.sum = sum ?? 0;
+  acc.count = toNumber(value.count) ?? (sum !== null ? 1 : 0);
+  acc.min = toNumber(value.min);
+  acc.max = toNumber(value.max);
   return acc;
 }
 
@@ -84,9 +105,9 @@ export function accumulatorResult(
     case 'count':
       return acc.count > 0 ? acc.count : null;
     case 'sum':
-      return acc.count > 0 ? acc.sum : null;
+      return acc.count > 0 ? acc.sum + (acc.carry ?? 0) : null;
     case 'avg':
-      return acc.count > 0 ? acc.sum / acc.count : null;
+      return acc.count > 0 ? (acc.sum + (acc.carry ?? 0)) / acc.count : null;
     case 'min':
       return acc.min;
     case 'max':

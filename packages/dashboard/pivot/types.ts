@@ -41,10 +41,10 @@ export type PivotNumberFormat =
 
 /** A mergeable aggregate: what a remote source may return instead of a finished number. */
 export interface PivotPartial {
-  sum?: number;
-  count?: number;
-  min?: number | null;
-  max?: number | null;
+  sum?: number | string;
+  count?: number | string;
+  min?: number | string | null;
+  max?: number | string | null;
 }
 
 /**
@@ -191,10 +191,13 @@ export interface PivotQuery {
   conditions?: Array<PivotGroupSpec & { value: PivotValue }>;
 }
 
-/** One group: a key per `groupBy` entry and a value per measure, both in query order. */
+/**
+ * One group: a key per `groupBy` entry and a value per measure, both in query order. Numbers may
+ * come as decimal text, which is how databases return money.
+ */
 export interface PivotGroupRecord {
   keys: PivotValue[];
-  values: Array<number | null | PivotPartial>;
+  values: Array<number | string | null | PivotPartial>;
 }
 
 export interface PivotDrillQuery {
@@ -202,6 +205,31 @@ export interface PivotDrillQuery {
   conditions: Array<PivotGroupSpec & { value: PivotValue }>;
   filters: PivotFilterSpec[];
   measure?: PivotMeasureSpec;
+  /** First row wanted and how many. A source that ignores them returns every row. */
+  offset?: number;
+  limit?: number;
+}
+
+/** Some of the rows behind a cell, and how many there are in all. */
+export interface PivotDrillPage<Row = PivotRow> {
+  rows: Row[];
+  total: number;
+}
+
+/** What a header filter asks a source that searches its own values. */
+export interface PivotValuesQuery {
+  field: PivotGroupSpec;
+  /** The filters of the other fields. */
+  filters: PivotFilterSpec[];
+  /** What the user typed; empty at first. */
+  search: string;
+  limit: number;
+}
+
+export interface PivotValuesPage {
+  values: PivotValue[];
+  /** There are more values than these: the user has to search to reach them. */
+  hasMore: boolean;
 }
 
 /**
@@ -210,6 +238,12 @@ export interface PivotDrillQuery {
  * back as `{ sum, count }` and never as a finished average.
  */
 export interface PivotDataSource<Row = PivotRow> {
+  /**
+   * Names the data the source answers with (`"sales:2026-01-01:2026-03-31"`). The grid loads again
+   * when it changes. Without it a new source object is new data, so keep the object in a `useMemo`
+   * that depends on what the source closes over.
+   */
+  key?: string;
   load: (query: PivotQuery, signal?: AbortSignal) => Promise<PivotGroupRecord[]>;
   /**
    * Load level by level: the grid first asks for the top level only, and for the children of a
@@ -217,8 +251,19 @@ export interface PivotDataSource<Row = PivotRow> {
    * thousands of values; the source must honour `conditions`.
    */
   lazy?: boolean;
-  /** The fact rows behind one cell. Without it the grid offers no drill-down. */
-  drillDown?: (query: PivotDrillQuery, signal?: AbortSignal) => Promise<Row[]>;
+  /**
+   * The values of a header filter that match a search. Worth it for a field with thousands of
+   * values; without it the filter asks `load` for all of them.
+   */
+  values?: (query: PivotValuesQuery, signal?: AbortSignal) => Promise<PivotValuesPage>;
+  /**
+   * The fact rows behind one cell: all of them, or the page `offset` / `limit` ask for with the
+   * total. Without it the grid offers no drill-down.
+   */
+  drillDown?: (
+    query: PivotDrillQuery,
+    signal?: AbortSignal,
+  ) => Promise<Row[] | PivotDrillPage<Row>>;
 }
 
 // ── what the grid hands to callbacks ─────────────────────────────────────────

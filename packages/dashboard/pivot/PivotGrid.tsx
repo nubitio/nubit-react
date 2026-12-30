@@ -2,7 +2,12 @@ import { useCallback, useMemo, useState, type MouseEvent, type ReactNode } from 
 import { Button, Spinner } from '@nubitio/ui';
 import { expandableNodes, type AxisHeaderCell } from './engine/layout';
 import { isNodeExpanded } from './engine/model';
-import { exportPivotToCsv, exportPivotToXlsx } from './export/exportPivot';
+import {
+  exportPivotToCsv,
+  exportPivotToXlsx,
+  filterDetails,
+  type PivotExportDetail,
+} from './export/exportPivot';
 import { PivotChart } from './PivotChart';
 import { PivotDrillDown } from './PivotDrillDown';
 import { PivotFieldChooser } from './PivotFieldChooser';
@@ -81,6 +86,11 @@ export interface PivotGridProps<Row = PivotRow> extends UsePivotOptions<Row> {
   drillDown?: boolean | { columns?: PivotDrillDownColumn<Row>[] };
   /** File name of the exports, without extension. */
   exportFileName?: string;
+  /**
+   * What the numbers cover (the period, the branch), written above the table of the exported
+   * workbook together with the filters in force. Pass an empty list for the filters alone.
+   */
+  exportDetails?: PivotExportDetail[];
   onCellClick?: (cell: PivotCellInfo, event: MouseEvent<HTMLDivElement>) => void;
   /** Per-cell style: conditional formatting. */
   cellStyle?: PivotCellStyle;
@@ -122,6 +132,7 @@ export function PivotGrid<Row = PivotRow>(props: PivotGridProps<Row>) {
     chart = false,
     drillDown = true,
     exportFileName,
+    exportDetails,
     onCellClick,
     cellStyle,
     renderCell,
@@ -261,7 +272,12 @@ export function PivotGrid<Row = PivotRow>(props: PivotGridProps<Row>) {
   const exportMenu = (event: MouseEvent<HTMLButtonElement>) => {
     if (!model) return;
     const rect = event.currentTarget.getBoundingClientRect();
-    const options = { fileName, sheetName: title, cornerText };
+    const options = {
+      fileName,
+      sheetName: title,
+      cornerText,
+      details: exportDetails && [...exportDetails, ...filterDetails(resolved, strings)],
+    };
     setMenu({
       label: strings.export,
       x: rect.left,
@@ -476,6 +492,7 @@ export function PivotGrid<Row = PivotRow>(props: PivotGridProps<Row>) {
           field={filterField}
           strings={strings}
           loadOptions={controller.filterOptions}
+          searchOptions={controller.searchFilterOptions}
           onApply={(type, values) =>
             update((state) => setFilter(state, filterField.id, type, values))
           }
@@ -501,12 +518,12 @@ export function PivotGrid<Row = PivotRow>(props: PivotGridProps<Row>) {
           onClose={() => setViewsOpen(false)}
         />
       ) : null}
-      {drillCell && controller.drillDown ? (
+      {drillCell && controller.drillDownPage ? (
         <PivotDrillDown
           cell={drillCell}
           title={drillTitle(drillCell)}
           strings={strings}
-          load={controller.drillDown}
+          load={controller.drillDownPage}
           columns={typeof drillDown === 'object' ? drillDown.columns : undefined}
           onClose={() => setDrillCell(null)}
         />

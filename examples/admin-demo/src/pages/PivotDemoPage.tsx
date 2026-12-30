@@ -201,14 +201,26 @@ function fakeRemote(rows: Sale[], lazy = false): PivotDataSource<Sale> {
         }));
         setTimeout(() => resolve(result), 500);
       }),
-    drillDown: (query) =>
-      Promise.resolve(
-        rows.filter(
-          (row) =>
-            passes(row, query.filters) &&
-            query.conditions.every((condition) => part(row, condition) === condition.value),
-        ),
-      ),
+    values: ({ field, filters, search, limit }) => {
+      const found = new Set<string | number>();
+      for (const row of rows) if (passes(row, filters)) found.add(part(row, field));
+      const needle = search.toLowerCase();
+      const values = [...found]
+        .filter((value) => String(value).toLowerCase().includes(needle))
+        .sort((a, b) => (a < b ? -1 : 1));
+      return Promise.resolve({
+        values: values.slice(0, limit),
+        hasMore: values.length > limit,
+      });
+    },
+    drillDown: ({ filters, conditions, offset = 0, limit = 300 }) => {
+      const found = rows.filter(
+        (row) =>
+          passes(row, filters) &&
+          conditions.every((condition) => part(row, condition) === condition.value),
+      );
+      return Promise.resolve({ rows: found.slice(offset, offset + limit), total: found.length });
+    },
   };
 }
 
@@ -271,6 +283,7 @@ export function PivotDemoPage() {
         dataFieldArea={mode === 'tree' ? 'row' : 'column'}
         chart={{ defaultVisible: mode === 'local' }}
         exportFileName="ventas"
+        exportDetails={[{ label: 'Periodo', value: '2025 - 2026' }]}
         cellStyle={(cell) =>
           cell.measure === 'margin' && cell.value !== null && cell.value < 0.38
             ? { color: 'var(--error-color)' }

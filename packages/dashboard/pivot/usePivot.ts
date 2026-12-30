@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { accumulatorFromRemote } from './engine/accumulator';
 import { buildCube, type CubeBlock, type HeaderNode, type PivotCube } from './engine/cube';
 import { expandableNodes } from './engine/layout';
-import { compareValues, groupText } from './engine/grouping';
+import { compareValues, fieldValueText } from './engine/grouping';
 import { drillLocal, fieldLookup, loadLocal, type GroupRecord } from './engine/local';
 import {
   buildModel,
@@ -29,12 +29,14 @@ import { EN_PIVOT_STRINGS, type PivotStrings } from './strings';
 import type {
   PivotCellInfo,
   PivotDataSource,
+  PivotDrillPage,
   PivotField,
   PivotGroupRecord,
   PivotQuery,
   PivotRow,
   PivotState,
   PivotValue,
+  PivotValuesPage,
 } from './types';
 
 export interface UsePivotOptions<Row = PivotRow> extends Partial<PivotLayoutOptions> {
@@ -76,24 +78,68 @@ export interface PivotController<Row = PivotRow> {
   strings: PivotStrings;
   /** Distinct values of a field, ignoring the field's own filter. */
   filterOptions: (fieldId: string) => Promise<PivotFilterOption[]>;
+  /**
+   * Searches the values of a field on the server. `null` when the source cannot: `filterOptions`
+   * then has them all.
+   */
+  searchFilterOptions:
+    | ((
+        fieldId: string,
+        search: string,
+        signal?: AbortSignal,
+      ) => Promise<{ options: PivotFilterOption[]; hasMore: boolean }>)
+    | null;
   /** `null` when the source cannot return fact rows. */
   drillDown: ((cell: PivotCellInfo) => Promise<Row[]>) | null;
+  /** The same rows by pages. A source without pages answers with every row at once. */
+  drillDownPage:
+    | ((
+        cell: PivotCellInfo,
+        page: { offset: number; limit: number },
+        signal?: AbortSignal,
+      ) => Promise<PivotDrillPage<Row>>)
+    | null;
 }
 
 interface RemoteResult {
-  /** `attempt|query` the blocks were loaded for. */
+  /** Attempt, source and query the blocks were loaded for. */
   key: string;
+  queryKey: string;
   blocks: Record<string, CubeBlock>;
   /** The finest groups are in: nothing else to ask for. */
   full: boolean;
   error: unknown;
 }
 
-const NOTHING_LOADED: RemoteResult = { key: '', blocks: {}, full: false, error: null };
+const NOTHING_LOADED: RemoteResult = {
+  key: '',
+  queryKey: '',
+  blocks: {},
+  full: false,
+  error: null,
+};
+
+const sourceIds = new WeakMap<object, number>();
+let lastSourceId = 0;
+/** What tells one source from another: its own `key`, or the object itself. */
+function sourceKey(source: { key?: string } | null): string {
+  if (!source) return '';
+  if (source.key !== undefined) return `key:${source.key}`;
+  let id = sourceIds.get(source);
+  if (id === undefined) {
+    lastSourceId += 1;
+    id = lastSourceId;
+    sourceIds.set(source, id);
+  }
+  return `object:${id}`;
+}
+
 const ROOT_BLOCK = '[]|[]';
 const FULL_BLOCK = 'full';
 /** Blocks a lazy source is asked for at once before the grid asks for everything instead. */
 const MAX_LAZY_REQUESTS = 24;
+/** Values a searchable header filter asks for at once. */
+const FILTER_PAGE = 200;
 
 const toRecords = (groups: PivotGroupRecord[], query: PivotQuery): GroupRecord[] =>
   groups.map((group) => ({
@@ -166,12 +212,14 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
   const lazy = remote?.lazy === true;
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<RemoteResult>(NOTHING_LOADED);
-  const remoteKey = `${attempt}|${queryKey}`;
-  const requested = useRef(new Set<string>());
-  // Answers to a query the user has already moved on from are dropped.
-  const latestKey = useRef(remoteKey);
+  const remoteKey = `${attempt}|${sourceKey(remote)}|${queryKey}`;
+  // The blocks asked for under the current key. Moving on to another key (or leaving the page)
+  // cancels them: a server should not keep adding up a table nobody will see.
+  const session = useRef({ asked: new Set<string>(), abort: new AbortController() });
   useEffect(() => {
-    latestKey.current = remoteKey;
+    const current = { asked: new Set<string>(), abort: new AbortController() };
+    session.current = current;
+    return () => current.abort.abort();
   }, [remoteKey]);
 
   const rowFields = useMemo(() => areaFields(resolved, 'row'), [resolved]);
@@ -183,9 +231,9 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
   const request = useCallback(
     (id: string, rowPath: PivotValue[], columnPath: PivotValue[], everything: boolean) => {
       if (!remote) return;
-      const ticket = `${remoteKey}#${id}`;
-      if (requested.current.has(ticket)) return;
-      requested.current.add(ticket);
+      const { asked, abort } = session.current;
+      if (asked.has(id)) return;
+      asked.add(id);
       const rowKeys = everything
         ? rowFields.length
         : Math.min(rowPath.length + 1, rowFields.length);
@@ -208,38 +256,39 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
               })),
             ],
           };
-      remote.load(blockQuery).then(
+      remote.load(blockQuery, abort.signal).then(
         (groups) => {
+          if (abort.signal.aborted) return;
           const block: CubeBlock = {
             rowDepth: everything ? 0 : rowPath.length,
             columnDepth: everything ? 0 : columnPath.length,
             rowKeys,
             records: toRecords(groups, query),
           };
-          if (latestKey.current !== remoteKey) return;
           setResult((current) => {
             const base =
-              current.key === remoteKey ? current : { ...NOTHING_LOADED, key: remoteKey };
+              current.key === remoteKey ? current : { ...NOTHING_LOADED, key: remoteKey, queryKey };
             // Once everything is in, the partial blocks have nothing to add.
             return everything
-              ? { key: remoteKey, blocks: { [id]: block }, full: true, error: null }
+              ? { key: remoteKey, queryKey, blocks: { [id]: block }, full: true, error: null }
               : base.full
                 ? base
                 : { ...base, blocks: { ...base.blocks, [id]: block } };
           });
         },
         (error: unknown) => {
-          requested.current.delete(ticket);
-          if (latestKey.current !== remoteKey) return;
+          if (abort.signal.aborted) return;
+          asked.delete(id);
           setResult((current) => ({
             ...(current.key === remoteKey ? current : NOTHING_LOADED),
             key: remoteKey,
+            queryKey,
             error,
           }));
         },
       );
     },
-    [remote, remoteKey, query, rowFields, columnFields],
+    [remote, remoteKey, queryKey, query, rowFields, columnFields],
   );
 
   useEffect(() => {
@@ -250,7 +299,7 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [remote, lazy, remoteKey]);
 
-  const loadedFor = local ? queryKey : result.key.slice(result.key.indexOf('|') + 1);
+  const loadedFor = local ? queryKey : result.queryKey;
   const blocks = useMemo<CubeBlock[] | null>(() => {
     if (local)
       return localRecords ? [{ rowDepth: 0, columnDepth: 0, records: localRecords }] : null;
@@ -335,12 +384,14 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
       }
       // A lazy source has not told us which headers exist below the open ones: opening all of
       // them takes everything.
-      remote.load(query).then(
+      const { signal } = session.current.abort;
+      remote.load(query, signal).then(
         (groups) => {
-          if (latestKey.current !== remoteKey) return;
+          if (signal.aborted) return;
           const records = toRecords(groups, query);
           setResult({
             key: remoteKey,
+            queryKey,
             blocks: { [FULL_BLOCK]: { rowDepth: 0, columnDepth: 0, records } },
             full: true,
             error: null,
@@ -356,12 +407,24 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
           );
         },
         (error: unknown) => {
-          if (latestKey.current !== remoteKey) return;
+          if (signal.aborted) return;
           setResult((current) => ({ ...current, error }));
         },
       );
     },
-    [cube, lazy, remote, result.full, query, remoteKey, rowFields, columnFields, strings, update],
+    [
+      cube,
+      lazy,
+      remote,
+      result.full,
+      query,
+      queryKey,
+      remoteKey,
+      rowFields,
+      columnFields,
+      strings,
+      update,
+    ],
   );
 
   const loading = remote !== null && (result.key !== remoteKey || missing.length > 0);
@@ -417,23 +480,38 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
         .sort((a, b) => (a === null || b === null ? compareValues(a, b) : compare(a, b)))
         .map((value) => ({
           value,
-          text:
-            field.field.customizeText && value !== null
-              ? field.field.customizeText(value)
-              : groupText(
-                  value,
-                  field.field.groupInterval,
-                  field.field.dataType,
-                  strings.emptyValue,
-                ),
+          text: fieldValueText(field.field, value, strings.emptyValue),
         }));
     },
     [resolved, local, remote, lookup, strings.emptyValue],
   );
 
+  const searchFilterOptions = useCallback(
+    async (id: string, search: string, signal?: AbortSignal) => {
+      const field = resolved.find((candidate) => candidate.id === id);
+      if (!field || !remote?.values) return { options: [], hasMore: false };
+      const page: PivotValuesPage = await remote.values(
+        { field: groupSpec(field), filters: filterSpecs(resolved, id), search, limit: FILTER_PAGE },
+        signal,
+      );
+      return {
+        options: page.values.map((value) => ({
+          value,
+          text: fieldValueText(field.field, value, strings.emptyValue),
+        })),
+        hasMore: page.hasMore,
+      };
+    },
+    [resolved, remote, strings.emptyValue],
+  );
+
   const canDrill = local !== null || typeof remote?.drillDown === 'function';
-  const drill = useCallback(
-    async (cell: PivotCellInfo): Promise<Row[]> => {
+  const drillPage = useCallback(
+    async (
+      cell: PivotCellInfo,
+      page?: { offset: number; limit: number },
+      signal?: AbortSignal,
+    ): Promise<PivotDrillPage<Row>> => {
       const rowFields = areaFields(resolved, 'row');
       const columnFields = areaFields(resolved, 'column');
       const measure = resolved.find((field) => field.id === cell.measure);
@@ -444,11 +522,18 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
         ],
         filters: filterSpecs(resolved),
         measure: measure ? measureSpec(measure) : undefined,
+        ...page,
       };
-      if (local) return drillLocal(local, drillQuery, lookup) as unknown as Row[];
-      return (await remote?.drillDown?.(drillQuery)) ?? [];
+      const answer = local
+        ? (drillLocal(local, drillQuery, lookup) as unknown as Row[])
+        : ((await remote?.drillDown?.(drillQuery, signal)) ?? []);
+      return Array.isArray(answer) ? { rows: answer, total: answer.length } : answer;
     },
     [resolved, local, remote, lookup],
+  );
+  const drill = useCallback(
+    async (cell: PivotCellInfo) => (await drillPage(cell)).rows,
+    [drillPage],
   );
 
   return {
@@ -465,7 +550,9 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
     complete: !lazy || result.full,
     strings,
     filterOptions,
+    searchFilterOptions: remote?.values ? searchFilterOptions : null,
     drillDown: canDrill ? drill : null,
+    drillDownPage: canDrill ? drillPage : null,
   };
 }
 

@@ -2,6 +2,9 @@ import { isPercentMode } from '../engine/cube';
 import { excelNumberFormat } from '../engine/format';
 import type { AxisHeaderCell } from '../engine/layout';
 import type { PivotModel } from '../engine/model';
+import { fieldValueText } from '../engine/grouping';
+import { isFiltered, type ResolvedField } from '../state';
+import type { PivotStrings } from '../strings';
 import { writeXlsx, type Sheet, type SheetCell, type SheetStyle } from './xlsx';
 
 export interface PivotExportOptions {
@@ -10,6 +13,35 @@ export interface PivotExportOptions {
   sheetName?: string;
   /** Captions of the row fields, written in the top-left corner. */
   cornerText?: string;
+  /**
+   * What the numbers cover (period, branch, filters), written above the table of the workbook. The
+   * CSV leaves them out: it is for machines.
+   */
+  details?: PivotExportDetail[];
+}
+
+export interface PivotExportDetail {
+  label: string;
+  value: string;
+}
+
+const FILTER_VALUES = 20;
+
+/** The filters in force, spelled for a reader of the exported file. */
+export function filterDetails(resolved: ResolvedField[], strings: PivotStrings) {
+  return resolved.filter(isFiltered).map((field): PivotExportDetail => {
+    const values = field.filterValues ?? [];
+    const listed = values
+      .slice(0, FILTER_VALUES)
+      .map((value) => fieldValueText(field.field, value, strings.emptyValue))
+      .join(', ');
+    const rest = values.length - FILTER_VALUES;
+    const text = rest > 0 ? `${listed} (+${rest})` : listed;
+    return {
+      label: field.field.caption,
+      value: field.filterType === 'include' ? text : strings.allExcept(text),
+    };
+  });
 }
 
 const kindStyle = (cell: AxisHeaderCell): SheetStyle =>
@@ -83,12 +115,19 @@ export function pivotSheet(model: PivotModel, options: PivotExportOptions = {}):
       if (cell) note(headerColumns + columnIndex, cell.text);
     });
   });
+  const details = options.details ?? [];
+  // A blank row sets the details apart from the table.
+  const top = details.length > 0 ? details.length + 1 : 0;
+  const heading = Array.from({ length: top }, (_, index): Array<SheetCell | undefined> => {
+    const detail = details[index];
+    return detail ? [{ value: detail.label, style: { bold: true } }, { value: detail.value }] : [];
+  });
   return {
     name: options.sheetName ?? 'Pivot',
-    rows,
-    merges,
+    rows: [...heading, ...rows],
+    merges: merges.map(([r1, c1, r2, c2]) => [r1 + top, c1, r2 + top, c2]),
     columnWidths: widths,
-    frozenRows: headerRows,
+    frozenRows: headerRows + top,
     frozenColumns: headerColumns,
   };
 }
@@ -103,7 +142,7 @@ const csvCell = (value: string | number | null | undefined) => {
 
 /** CSV of the same sheet: merged headers repeat their text so every line stands by itself. */
 export function pivotCsv(model: PivotModel, options: PivotExportOptions = {}): string {
-  const sheet = pivotSheet(model, options);
+  const sheet = pivotSheet(model, { ...options, details: undefined });
   const grid = sheet.rows.map((row) => row.map((cell) => cell?.value ?? null));
   for (const [r1, c1, r2, c2] of sheet.merges) {
     const value = grid[r1]![c1] ?? null;

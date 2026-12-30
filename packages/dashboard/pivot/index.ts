@@ -20,7 +20,7 @@ export { pathKey as pivotPathKey } from './engine/grouping';
 export { DEFAULT_LAYOUT_OPTIONS as DEFAULT_PIVOT_LAYOUT } from './engine/model';
 export type { PivotLayoutOptions, PivotModel } from './engine/model';
 export { exportPivotToXlsx, exportPivotToCsv, pivotSheet, pivotCsv } from './export/exportPivot';
-export type { PivotExportOptions } from './export/exportPivot';
+export type { PivotExportDetail, PivotExportOptions } from './export/exportPivot';
 export type {
   PivotArea,
   PivotCalculateContext,
@@ -32,6 +32,7 @@ export type {
   PivotDataType,
   PivotDisplayMode,
   PivotDrillDownColumn,
+  PivotDrillPage,
   PivotDrillQuery,
   PivotField,
   PivotFieldState,
@@ -49,5 +50,7 @@ export type {
   PivotState,
   PivotSummaryType,
   PivotValue,
+  PivotValuesPage,
+  PivotValuesQuery,
   PivotView,
 } from './types';

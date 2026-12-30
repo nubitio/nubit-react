@@ -31,6 +31,7 @@ export interface PivotStrings {
   searchValues: string;
   selectAll: string;
   noValues: string;
+  moreValues: string;
   apply: string;
   cancel: string;
   clearFilter: string;
@@ -59,6 +60,9 @@ export interface PivotStrings {
   reset: string;
   details: string;
   detailsCount: (shown: number, total: number) => string;
+  showMore: string;
+  /** A filter as the exported workbook spells it when it leaves values out. */
+  allExcept: (values: string) => string;
   chartTooManySeries: (shown: number, total: number) => string;
   rows: string;
   resizeColumn: (column: string) => string;
@@ -107,6 +111,7 @@ export const EN_PIVOT_STRINGS: PivotStrings = {
   searchValues: 'Search',
   selectAll: 'Select all',
   noValues: 'No values',
+  moreValues: 'There are more values. Search to find them.',
   apply: 'Apply',
   cancel: 'Cancel',
   clearFilter: 'Clear filter',
@@ -152,6 +157,8 @@ export const EN_PIVOT_STRINGS: PivotStrings = {
   details: 'Details',
   detailsCount: (shown, total) =>
     shown < total ? `Showing ${shown} of ${total} records` : `${total} records`,
+  showMore: 'Show more',
+  allExcept: (values) => `All except ${values}`,
   chartTooManySeries: (shown, total) => `Showing ${shown} of ${total} series`,
   rows: 'rows',
   resizeColumn: (column) => `Width of ${column}. Arrow keys resize, double click resets`,
@@ -200,6 +207,7 @@ export const ES_PIVOT_STRINGS: PivotStrings = {
   searchValues: 'Buscar',
   selectAll: 'Seleccionar todo',
   noValues: 'Sin valores',
+  moreValues: 'Hay más valores. Usa el buscador para encontrarlos.',
   apply: 'Aplicar',
   cancel: 'Cancelar',
   clearFilter: 'Quitar filtro',
@@ -245,6 +253,8 @@ export const ES_PIVOT_STRINGS: PivotStrings = {
   details: 'Detalle',
   detailsCount: (shown, total) =>
     shown < total ? `Se muestran ${shown} de ${total} registros` : `${total} registros`,
+  showMore: 'Ver más',
+  allExcept: (values) => `Todos menos ${values}`,
   chartTooManySeries: (shown, total) => `Se muestran ${shown} de ${total} series`,
   rows: 'filas',
   resizeColumn: (column) => `Ancho de ${column}. Las flechas lo cambian, doble clic lo restablece`,

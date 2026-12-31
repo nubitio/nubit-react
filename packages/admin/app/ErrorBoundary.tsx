@@ -13,17 +13,17 @@ interface State {
  * Keeps a thrown field renderer from taking the whole admin down with it.
  */
 export class ErrorBoundary extends Component<Props, State> {
-  state: State = { error: null };
+  override state: State = { error: null };
 
   static getDerivedStateFromError(error: Error): State {
     return { error };
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo): void {
+  override componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error('Nubit admin render error', error, info.componentStack);
   }
 
-  render(): ReactNode {
+  override render(): ReactNode {
     if (!this.state.error) {
       return this.props.children;
     }

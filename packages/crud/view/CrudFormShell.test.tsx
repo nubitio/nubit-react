@@ -9,7 +9,6 @@
  *   - missing `viewMode` falls back to dialog (no breaking change for
  *     resources that haven't been migrated yet).
  */
-import React from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { render, cleanup, screen } from '@testing-library/react';
 import i18next from 'i18next';

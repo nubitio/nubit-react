@@ -1,4 +1,3 @@
-import React from 'react';
 import { DatePicker, DateRangePicker } from '@nubitio/ui';
 import { getCoreLocale, getCoreTimezone } from '@nubitio/core';
 import type { FieldTypeModule } from '../FieldTypeModule';

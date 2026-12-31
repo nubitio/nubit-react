@@ -310,7 +310,7 @@ describe('CRUD engine ↔ RestAdapter wiring', () => {
     const formRef = createRef<FormHandle>();
     const result = renderPage('/7', formRef, http, loadSpy, { ...resource, viewMode: 'page' });
     await waitFor(() => expect(http.get).toHaveBeenCalled());
-    const signal = http.get.mock.calls[0][1].signal as AbortSignal;
+    const signal = http.get.mock.calls[0]![1].signal as AbortSignal;
     result.unmount();
     expect(signal.aborted).toBe(true);
     await act(async () => {

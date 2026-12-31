@@ -359,8 +359,8 @@ describe('HydraRemoteDataSource.load', () => {
     const get = vi.fn().mockResolvedValue({ data: [], headers: new Headers() });
     const ds = makeSource({ httpClient: { get } as unknown as CoreHttpClient });
     await ds.load({ signal: controller.signal, searchValue: 'foo' });
-    expect(get.mock.calls[0][1].signal).toBe(controller.signal);
-    expect(get.mock.calls[0][1].params).not.toHaveProperty('signal');
+    expect(get.mock.calls[0]![1].signal).toBe(controller.signal);
+    expect(get.mock.calls[0]![1].params).not.toHaveProperty('signal');
   });
 });
 

@@ -42,7 +42,7 @@ describe('createRestResourceStore', () => {
       searchValue: 'foo',
     });
 
-    const url = new URL(calls[0], 'http://test');
+    const url = new URL(calls[0]!, 'http://test');
     expect(url.searchParams.get('page')).toBe('3');
     expect(url.searchParams.get('pageSize')).toBe('20');
     expect(url.searchParams.get('sort')).toBe('-name');
@@ -70,12 +70,12 @@ describe('createRestResourceStore', () => {
       take: 500,
     });
 
-    const root = new URL(calls[0], 'http://test');
+    const root = new URL(calls[0]!, 'http://test');
     expect(JSON.parse(root.searchParams.get('filter')!)).toEqual([['parentId', '=', null]]);
     expect(root.searchParams.get('page')).toBe('1');
     expect(root.searchParams.get('pageSize')).toBe('500');
 
-    const children = new URL(calls[1], 'http://test');
+    const children = new URL(calls[1]!, 'http://test');
     expect(JSON.parse(children.searchParams.get('filter')!)).toEqual([['parentId', '=', 42]]);
     expect(children.searchParams.get('page')).toBe('2');
     expect(children.searchParams.get('sort')).toBe('code');
@@ -107,7 +107,7 @@ describe('createRestResourceStore', () => {
 
     await store.load({ take: 10, skip: 0, sort: [{ selector: 'name' }], searchValue: 'x' });
 
-    const url = new URL(calls[0], 'http://test');
+    const url = new URL(calls[0]!, 'http://test');
     expect(url.searchParams.get('_page')).toBe('1');
     expect(url.searchParams.get('_limit')).toBe('10');
     expect(url.searchParams.get('sort')).toBeNull();

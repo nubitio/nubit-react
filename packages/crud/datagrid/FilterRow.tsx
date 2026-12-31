@@ -1,4 +1,3 @@
-import React from 'react';
 import { useCoreHttpClient, useCoreTranslation, type DataRecord } from '@nubitio/core';
 import type { Field } from '../field/Field';
 import { getFieldTypeModule } from '../field/registry/registry';

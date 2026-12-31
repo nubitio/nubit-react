@@ -11,7 +11,7 @@ export function useContainerWidth(wrapRef: RefObject<HTMLElement | null>): numbe
     if (!wrap) return;
 
     const observer = new ResizeObserver(([entry]) => {
-      setContainerWidth(entry.contentRect.width);
+      if (entry) setContainerWidth(entry.contentRect.width);
     });
     observer.observe(wrap);
     setContainerWidth(wrap.clientWidth);

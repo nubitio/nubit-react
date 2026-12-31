@@ -202,12 +202,14 @@ export const NativeFormView = forwardRef<FormHandle, FormViewOptions>((options, 
         .load({ take: 50 })
         .then((result) => {
           setRemoteOptions((current) => ({ ...current, [field.name]: result.data }));
+          const only = result.data[0];
           if (
             field.autoSelectIfSingle &&
             result.data.length === 1 &&
+            only !== undefined &&
             isEmptyValue(accessors.getFieldValue(field.name))
           ) {
-            setFieldValue(field.name, fieldKeyValue(field, result.data[0]));
+            setFieldValue(field.name, fieldKeyValue(field, only));
           }
         })
         .catch(() => {
@@ -231,13 +233,15 @@ export const NativeFormView = forwardRef<FormHandle, FormViewOptions>((options, 
   useEffect(() => {
     fields.forEach((field) => {
       const optionsForField = remoteOptions[field.name];
+      const only = optionsForField?.[0];
       if (
         !field.autoSelectIfSingle ||
         optionsForField?.length !== 1 ||
+        only === undefined ||
         !isEmptyValue(accessors.getFieldValue(field.name))
       )
         return;
-      setFieldValue(field.name, fieldKeyValue(field, optionsForField[0]));
+      setFieldValue(field.name, fieldKeyValue(field, only));
     });
   }, [accessors, fields, formData, remoteOptions, setFieldValue]);
 

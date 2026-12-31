@@ -61,7 +61,7 @@ describe('useNotifications', () => {
     renderHook(() => useNotifications({ apiUrl: '/api/notifications' }), { wrapper });
 
     await waitFor(() => expect(mercureSubscriptionMock).toHaveBeenCalled());
-    expect(mercureSubscriptionMock.mock.calls[0][0]).toBe('/api/notifications');
+    expect(mercureSubscriptionMock.mock.calls[0]![0]).toBe('/api/notifications');
   });
 
   it('marks a notification read via a merge-patch call', async () => {

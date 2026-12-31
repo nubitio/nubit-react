@@ -112,7 +112,11 @@ export function useDashboardLayout(
         const targetIndex = index + direction;
         if (index === -1 || targetIndex < 0 || targetIndex >= base.length) return current;
         const order = [...base];
-        [order[index], order[targetIndex]] = [order[targetIndex], order[index]];
+        const moved = order[index];
+        const displaced = order[targetIndex];
+        if (moved === undefined || displaced === undefined) return current;
+        order[index] = displaced;
+        order[targetIndex] = moved;
         return { ...current, order };
       });
     },

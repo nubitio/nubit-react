@@ -19,7 +19,7 @@
  * back to calling `useHydraMetadata()` directly, keeping backward compat.
  */
 
-import React, { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { useHydraMetadata, type UseHydraMetadataResult } from './useHydraMetadata';
 
 /** Sentinel value used to detect "outside a provider" */

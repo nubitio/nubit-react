@@ -24,7 +24,7 @@
  * (API Platform + Mercure). Pass `hubUrl` only when you need an explicit override.
  */
 
-import React, { createContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useEffect, useState, type ReactNode } from 'react';
 import mercureManager from './MercureManager';
 
 /** The hub URL, or null if Mercure is not configured / not yet discovered. */

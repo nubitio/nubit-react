@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, IconButton } from '@nubitio/ui';
 import type { CoreTranslationKeys } from '@nubitio/core';
 import type { DataRecord } from '@nubitio/core';

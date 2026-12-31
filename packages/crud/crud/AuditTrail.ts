@@ -89,19 +89,20 @@ function mergeAuditEntryGroup(entries: AuditEntry[]): AuditEntry | null {
     const last = [...chronological].reverse().find((entry) => field in entry.changes);
     if (!first || !last) continue;
 
-    const before = first.changes[field].before;
-    const after = last.changes[field].after;
+    const before = first.changes[field]?.before;
+    const after = last.changes[field]?.after;
     if (!auditValuesEqual(before, after)) {
       mergedChanges[field] = { before, after };
     }
   }
 
-  if (Object.keys(mergedChanges).length === 0) {
+  const latest = chronological[chronological.length - 1];
+  if (latest === undefined || Object.keys(mergedChanges).length === 0) {
     return null;
   }
 
   return {
-    ...chronological[chronological.length - 1],
+    ...latest,
     changes: mergedChanges,
   };
 }
@@ -120,9 +121,10 @@ export function consolidateAuditEntries(entries: AuditEntry[]): AuditEntry[] {
   let group: AuditEntry[] = [];
 
   const flushGroup = () => {
-    if (group.length === 0) return;
+    const only = group[0];
+    if (only === undefined) return;
     if (group.length === 1) {
-      consolidated.push(group[0]);
+      consolidated.push(only);
     } else {
       const merged = mergeAuditEntryGroup(group);
       if (merged) consolidated.push(merged);
@@ -134,7 +136,8 @@ export function consolidateAuditEntries(entries: AuditEntry[]): AuditEntry[] {
     `${entry.timestamp.slice(0, 19)}|${entry.user}|${entry.action}`;
 
   for (const entry of entries) {
-    if (group.length === 0 || groupKey(group[0]) === groupKey(entry)) {
+    const head = group[0];
+    if (head === undefined || groupKey(head) === groupKey(entry)) {
       group.push(entry);
       continue;
     }

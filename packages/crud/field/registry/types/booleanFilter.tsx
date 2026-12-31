@@ -1,4 +1,3 @@
-import React from 'react';
 import type { Field } from '../../Field';
 import type { FieldTypeModule, FilterCellProps } from '../FieldTypeModule';
 import { FilterValueDropdown, filterControlId } from '../filterHelpers';

@@ -9,10 +9,10 @@ describe('applyFormDetailFormFieldOverrides', () => {
 
     const result = applyFormDetailFormFieldOverrides([lines, number], { propertyName: 'lines' });
 
-    expect(result[0].visibleOnForm).toBe(false);
-    expect(result[0].hidden).toBe(true);
-    expect(result[0].visible).toBe(true);
-    expect(result[1].visibleOnForm).not.toBe(false);
+    expect(result[0]!.visibleOnForm).toBe(false);
+    expect(result[0]!.hidden).toBe(true);
+    expect(result[0]!.visible).toBe(true);
+    expect(result[1]!.visibleOnForm).not.toBe(false);
   });
 
   it('is a no-op when formDetail has no propertyName', () => {

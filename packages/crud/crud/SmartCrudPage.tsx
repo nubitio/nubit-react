@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useRef, type RefObject } from 'react';
+import { useMemo, useEffect, useRef, type RefObject } from 'react';
 import type { SmartCrudHydraFieldContract } from './fieldContract';
 import type { FieldOverride } from './resolveSmartCrudFields';
 import { useQueryClient } from '@tanstack/react-query';

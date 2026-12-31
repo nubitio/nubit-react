@@ -1,4 +1,3 @@
-import React from 'react';
 import type { FieldTypeModule } from '../FieldTypeModule';
 import { BooleanFilterCellRender, buildBooleanFilterTerms } from './booleanFilter';
 import { EQUALITY_OPERATORS, getEnumDisplayValue, KEEP } from '../shared';

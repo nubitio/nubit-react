@@ -1,4 +1,3 @@
-import React from 'react';
 import { Badge, SegmentedControl, type BadgeVariant } from '@nubitio/ui';
 import type { FieldTypeModule } from '../FieldTypeModule';
 import { FilterValueDropdown, filterControlId } from '../filterHelpers';

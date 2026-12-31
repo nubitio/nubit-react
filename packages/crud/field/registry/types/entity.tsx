@@ -1,4 +1,3 @@
-import React from 'react';
 import type { FieldTypeModule } from '../FieldTypeModule';
 import { normalizeRelationOption } from '../../../form/fieldOptionSource';
 import { NativeEntitySelect } from '../../../form/LookupControls';

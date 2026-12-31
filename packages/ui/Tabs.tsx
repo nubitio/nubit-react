@@ -85,7 +85,8 @@ export function Tabs<T extends string = string>({
                       ];
               if (next === undefined) return;
               listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
-              if (activationMode === 'automatic') onChange(items[next].value);
+              const target = items[next];
+              if (activationMode === 'automatic' && target) onChange(target.value);
             }}
           >
             {item.label}

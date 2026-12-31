@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   FeatureGate as UiFeatureGate,
   type FeatureGateProps as UiFeatureGateProps,

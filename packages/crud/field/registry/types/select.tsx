@@ -1,4 +1,3 @@
-import React from 'react';
 import type { FieldTypeModule } from '../FieldTypeModule';
 import { FilterValueDropdown, filterControlId } from '../filterHelpers';
 import { NativeEnumSelect } from '../../../form/LookupControls';

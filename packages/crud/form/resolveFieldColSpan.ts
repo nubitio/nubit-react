@@ -193,8 +193,9 @@ export function resolveFieldsColSpans(
     for (const item of resolved) {
       rowUsed = advanceRow(rowUsed, item.span);
     }
-    if (rowUsed === 6) {
-      resolved[resolved.length - 1].span = 12;
+    const last = resolved[resolved.length - 1];
+    if (rowUsed === 6 && last) {
+      last.span = 12;
     }
   }
 

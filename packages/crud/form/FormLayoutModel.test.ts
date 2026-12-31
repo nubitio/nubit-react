@@ -24,8 +24,8 @@ describe('column form layout', () => {
     );
     expect(model.type).toBe('columns');
     if (model.type !== 'columns') throw new Error('Expected columns');
-    expect(model.main[0].fields.map((field) => field.name)).toEqual(['name', 'price']);
-    expect(model.aside[0].fields.map((field) => field.name)).toEqual(['active']);
+    expect(model.main[0]!.fields.map((field) => field.name)).toEqual(['name', 'price']);
+    expect(model.aside[0]!.fields.map((field) => field.name)).toEqual(['active']);
     expect(model.overflow?.fields.map((field) => field.name)).toEqual(['notes']);
   });
 
@@ -41,8 +41,8 @@ describe('column form layout', () => {
       'Other',
     );
     if (model.type !== 'columns') throw new Error('Expected columns');
-    expect(model.main[0].description).toBe('Final price');
-    expect(model.main[0].renderAfter).toBe(renderAfter);
+    expect(model.main[0]!.description).toBe('Final price');
+    expect(model.main[0]!.renderAfter).toBe(renderAfter);
   });
 
   it('carries the record options of a columns layout, with titles on top by default', () => {

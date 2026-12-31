@@ -28,7 +28,7 @@ describe('useFormState', () => {
   it('setFieldValue notifies onFieldDataChanged and the field onChange', () => {
     const onFieldDataChanged = vi.fn();
     const onChange = vi.fn();
-    const wired = [{ ...fields[0], onChange }, fields[1]];
+    const wired = [{ ...fields[0]!, onChange }, fields[1]!];
     const { result } = renderHook(() => useFormState({ fields: wired, onFieldDataChanged }));
 
     act(() => result.current.setFieldValue('name', 'Ada'));

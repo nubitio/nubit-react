@@ -17,7 +17,8 @@ function toNumber(value: unknown): number {
 
 export function DonutChartWidgetView({ widget, data, loading }: Props) {
   const rows = resolveArray(data, widget.dataPath);
-  const colors = widget.colors ?? DEFAULT_CHART_COLORS;
+  // An empty palette is no palette: every arc used to be drawn without a colour.
+  const colors = widget.colors?.length ? widget.colors : DEFAULT_CHART_COLORS;
   const total = rows.reduce((sum, row) => sum + toNumber(row[widget.valueKey]), 0);
 
   const centerValue =
@@ -41,7 +42,7 @@ export function DonutChartWidgetView({ widget, data, loading }: Props) {
       key: `${String(row[widget.labelKey])}-${index}`,
       dash: pct * circumference,
       offset,
-      color: colors[index % colors.length],
+      color: colors[index % colors.length] ?? 'currentColor',
     });
     return segments;
   }, []);

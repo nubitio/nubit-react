@@ -180,19 +180,18 @@ export function GridFilterBar({
                   const remote = remoteOptions[name]?.find(
                     (item) => String(fieldKeyValue(field, item)) === value,
                   );
+                  const operator = filterOperators[name];
                   const yesNo = yesNoFilterLabel(field, value, t);
                   const label =
                     choice?.text ??
                     yesNo ??
                     (remote && fieldTextValue(field, remote)) ??
-                    (filterOperators[name] === 'between'
-                      ? splitBetweenValue(value).join(' – ')
-                      : value);
+                    (operator === 'between' ? splitBetweenValue(value).join(' – ') : value);
                   return (
                     <Button key={name} size="sm" variant="ghost" onClick={() => clearFilter(field)}>
                       {field.label}:{' '}
-                      {filterOperators[name] !== '='
-                        ? `${getFilterOperatorLabel(filterOperators[name], t)} `
+                      {operator !== undefined && operator !== '='
+                        ? `${getFilterOperatorLabel(operator, t)} `
                         : ''}
                       {String(label)} <i className="ph ph-x" aria-hidden="true" />
                     </Button>

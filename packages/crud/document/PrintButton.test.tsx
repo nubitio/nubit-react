@@ -91,7 +91,7 @@ describe('printing', () => {
 
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
     // The id is interpolated into the template and encoded, not concatenated.
-    expect(post.mock.calls[0][0]).toBe('/api/invoices/7/document');
+    expect(post.mock.calls[0]![0]).toBe('/api/invoices/7/document');
     await waitFor(() => expect(open).toHaveBeenCalledWith(doc().downloadUrl, '_blank', 'noopener'));
   });
 
@@ -139,7 +139,7 @@ describe('correcting', () => {
     const { container } = renderButton(post);
 
     // Second ghost button is the history toggle; the first is the correction.
-    fireEvent.click(ghostBtns(container)[0]);
+    fireEvent.click(ghostBtns(container)[0]!);
 
     expect(window.confirm).toHaveBeenCalled();
     expect(post).not.toHaveBeenCalled();
@@ -151,12 +151,12 @@ describe('correcting', () => {
     const post = vi.fn().mockResolvedValue(ok(doc({ id: 'doc_2', supersedes: 'doc_1' })));
     const { container } = renderButton(post);
 
-    fireEvent.click(ghostBtns(container)[0]);
+    fireEvent.click(ghostBtns(container)[0]!);
 
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
     // A correction is a different request, not a flag the print path shares —
     // which is what keeps it from being emitted by accident.
-    expect(post.mock.calls[0][0]).toBe('/api/invoices/7/document?reissue=1');
+    expect(post.mock.calls[0]![0]).toBe('/api/invoices/7/document?reissue=1');
   });
 
   it('hides the correction action when the resource forbids it', () => {

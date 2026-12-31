@@ -28,9 +28,9 @@ export class DateUtils {
   static dateParser(dateString: string): Date {
     if (!dateString) return new Date();
     const dateParts = dateString.split('-');
-    const year = parseInt(dateParts[0], 10);
-    const month = parseInt(dateParts[1], 10);
-    const day = parseInt(dateParts[2], 10);
+    const year = parseInt(dateParts[0] ?? '', 10);
+    const month = parseInt(dateParts[1] ?? '', 10);
+    const day = parseInt(dateParts[2] ?? '', 10);
 
     if (!Number.isNaN(year) && !Number.isNaN(month) && !Number.isNaN(day)) {
       return new Date(year, month - 1, day);

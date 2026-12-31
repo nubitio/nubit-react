@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import DataGrid, { Column, LoadPanel } from 'devextreme-react/data-grid';
 
 import { useCoreTranslation } from '@nubitio/core';

@@ -36,6 +36,7 @@ export type {
   PivotDrillQuery,
   PivotField,
   PivotFieldState,
+  PivotFilterBySummary,
   PivotFilterSpec,
   PivotGroupInterval,
   PivotGroupRecord,

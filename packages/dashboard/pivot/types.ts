@@ -17,7 +17,11 @@ export type PivotDataType = 'string' | 'number' | 'date';
 export type PivotGroupInterval =
   'year' | 'quarter' | 'month' | 'yearMonth' | 'day' | 'date' | 'dayOfWeek' | number;
 
-export type PivotSummaryType = 'sum' | 'count' | 'min' | 'max' | 'avg' | 'custom';
+/**
+ * `countDistinct` counts different values (customers, tickets). It does not add up: a customer who
+ * bought in January and in March is one, so a remote source is asked for each level of totals.
+ */
+export type PivotSummaryType = 'sum' | 'count' | 'countDistinct' | 'min' | 'max' | 'avg' | 'custom';
 
 export type PivotDisplayMode =
   | 'value'
@@ -75,6 +79,17 @@ export interface PivotSortBySummary {
   path?: PivotValue[];
 }
 
+/**
+ * Keeps the headers of a field by one of the values: the 10 with the highest sales, or the ones that
+ * sold between two amounts. Headers are compared by their total under the other filters, and the
+ * ones left out do not count in any total.
+ */
+export type PivotFilterBySummary =
+  /** `field` is the id of the value to compare by, on screen or not. */
+  | { field: string; type: 'top' | 'bottom'; count: number }
+  /** Both ends are included; a missing one is open. */
+  | { field: string; type: 'range'; from?: number; to?: number };
+
 export interface PivotField<Row = PivotRow> {
   /** Unique id. Defaults to `dataField`, plus the group interval when there is one. */
   id?: string;
@@ -103,6 +118,8 @@ export interface PivotField<Row = PivotRow> {
   compare?: (a: PivotValue, b: PivotValue) => number;
   filterType?: 'include' | 'exclude';
   filterValues?: PivotValue[];
+  /** Keeps only the headers that stand out by a value. Works together with `filterValues`. */
+  filterBySummary?: PivotFilterBySummary;
   /** Whether the headers of this field start expanded. */
   expanded?: boolean;
   /** `false` drops the subtotal of this field's headers. */
@@ -114,6 +131,11 @@ export interface PivotField<Row = PivotRow> {
 
   // ── measures (data area) ──────────────────────────────────────────────────
   summaryType?: PivotSummaryType;
+  /**
+   * The summaries the user may choose from. `countDistinct` is only offered when it is listed here,
+   * because a remote source has to know it.
+   */
+  summaryTypes?: PivotSummaryType[];
   customSummary?: PivotCustomSummary<Row>;
   /** A measure computed from other measures at every level (margin % = profit / sales). */
   calculate?: (context: PivotCalculateContext) => number | null;
@@ -133,6 +155,7 @@ export interface PivotFieldState {
   sortBySummary?: PivotSortBySummary | null;
   filterType?: 'include' | 'exclude';
   filterValues?: PivotValue[] | null;
+  filterBySummary?: PivotFilterBySummary | null;
   summaryType?: PivotSummaryType;
   summaryDisplayMode?: PivotDisplayMode;
   runningTotal?: 'row' | 'column' | null;
@@ -235,7 +258,8 @@ export interface PivotValuesPage {
 /**
  * A remote pivot source. `load` returns the finest groups (one per combination of the fields in
  * the row and column areas); the grid builds every subtotal from them, so `avg` measures must come
- * back as `{ sum, count }` and never as a finished average.
+ * back as `{ sum, count }` and never as a finished average. With a `countDistinct` measure the grid
+ * also asks for each level of totals, with shorter `groupBy`s.
  */
 export interface PivotDataSource<Row = PivotRow> {
   /**

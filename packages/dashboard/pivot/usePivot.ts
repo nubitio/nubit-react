@@ -4,6 +4,7 @@ import { buildCube, type CubeBlock, type HeaderNode, type PivotCube } from './en
 import { expandableNodes } from './engine/layout';
 import { compareValues, fieldValueText } from './engine/grouping';
 import { drillLocal, fieldLookup, loadLocal, type GroupRecord } from './engine/local';
+import { rankedValues } from './engine/rank';
 import {
   buildModel,
   DEFAULT_LAYOUT_OPTIONS,
@@ -18,6 +19,7 @@ import {
   filterSpecs,
   groupSpec,
   measureSpec,
+  rankedBy,
   readStoredState,
   resolveFields,
   setExpansion,
@@ -31,7 +33,9 @@ import type {
   PivotDataSource,
   PivotDrillPage,
   PivotField,
+  PivotFilterSpec,
   PivotGroupRecord,
+  PivotGroupSpec,
   PivotQuery,
   PivotRow,
   PivotState,
@@ -149,6 +153,70 @@ const toRecords = (groups: PivotGroupRecord[], query: PivotQuery): GroupRecord[]
     ),
   }));
 
+interface BlockRequest {
+  rows: PivotGroupSpec[];
+  columns: PivotGroupSpec[];
+  /** The headers whose children are asked for; empty for the whole axis. */
+  rowPath: PivotValue[];
+  columnPath: PivotValue[];
+}
+
+/**
+ * Loads a block. What does not add up (different customers) is asked for each level of totals the
+ * block owns; the ones of its own two headers came with the block that brought those headers.
+ */
+async function loadBlock(
+  load: PivotDataSource['load'],
+  query: PivotQuery,
+  { rows, columns, rowPath, columnPath }: BlockRequest,
+  signal: AbortSignal,
+): Promise<CubeBlock> {
+  const distinct = query.measures.filter((measure) => measure.summaryType === 'countDistinct');
+  const levels = (specs: PivotGroupSpec[], path: PivotValue[]) =>
+    Array.from({ length: specs.length + 1 }, (_, level) => level).filter(
+      (level) => level === specs.length || level > path.length || path.length === 0,
+    );
+  const above =
+    distinct.length === 0
+      ? []
+      : levels(rows, rowPath)
+          .flatMap((row) => levels(columns, columnPath).map((column) => ({ row, column })))
+          .filter(({ row, column }) => row < rows.length || column < columns.length);
+  const [groups, ...totals] = await Promise.all([
+    load({ ...query, groupBy: [...rows, ...columns] }, signal),
+    ...above.map(({ row, column }) =>
+      load(
+        {
+          ...query,
+          groupBy: [...rows.slice(0, row), ...columns.slice(0, column)],
+          measures: distinct,
+        },
+        signal,
+      ),
+    ),
+  ]);
+  return {
+    rowDepth: rowPath.length,
+    columnDepth: columnPath.length,
+    rowKeys: rows.length,
+    records: toRecords(groups!, query),
+    ...(totals.length > 0
+      ? {
+          totals: totals.map((records, index) => ({
+            rowKeys: above[index]!.row,
+            records: toRecords(records, { ...query, measures: distinct }),
+          })),
+        }
+      : null),
+  };
+}
+
+/** What has to be asked to know which headers a filter by a value keeps. */
+interface RankPlan {
+  id: string;
+  query: PivotQuery;
+}
+
 /** The pivot grid without its view: state, data loading and the model to draw. */
 export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotController<Row> {
   const { fields, dataSource, stateKey, onStateChange, defaultState } = options;
@@ -193,13 +261,90 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
   );
   const resolved = useMemo(() => resolveFields(fields, state), [fields, state]);
   const lookup = useMemo(() => fieldLookup(resolved), [resolved]);
-  // The query only changes when the fields in use, the measures or the filters change: expanding
-  // or sorting never asks the source again.
-  const queryKey = JSON.stringify(buildQuery(resolved));
-  const query = useMemo<PivotQuery>(() => JSON.parse(queryKey) as PivotQuery, [queryKey]);
-
   const local = Array.isArray(dataSource) ? (dataSource as unknown as PivotRow[]) : null;
   const remote = Array.isArray(dataSource) ? null : dataSource;
+  const [attempt, setAttempt] = useState(0);
+
+  // A filter by a value (the ten best customers) is worked out first, from the totals of its field;
+  // what it keeps is then one more filter of the query, so every number on screen agrees with it.
+  const plans = resolved.flatMap((field): RankPlan[] => {
+    const measure = rankedBy(resolved, field);
+    return measure
+      ? [
+          {
+            id: field.id,
+            query: {
+              groupBy: [groupSpec(field)],
+              measures: storedMeasures(resolved, [measure]).map(measureSpec),
+              filters: filterSpecs(resolved),
+            },
+          },
+        ]
+      : [];
+  });
+  const plansKey = JSON.stringify(
+    plans.map((plan) => [plan, resolved.find(({ id }) => id === plan.id)?.filterBySummary]),
+  );
+  const rank = (plan: RankPlan, records: GroupRecord[]): PivotFilterSpec => {
+    const field = resolved.find(({ id }) => id === plan.id)!;
+    const values = rankedValues(
+      records,
+      resolved,
+      field,
+      rankedBy(resolved, field)!,
+      field.filterBySummary!,
+    );
+    return { ...groupSpec(field), type: 'include', values };
+  };
+  const localRanked = useMemo(
+    () => (local ? plans.map((plan) => rank(plan, loadLocal(local, plan.query, lookup))) : null),
+    // The plans say everything the ranking depends on, together with the definitions.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [local, plansKey, fields],
+  );
+  const rankKey = `${attempt}|${sourceKey(remote)}|${plansKey}`;
+  const [remoteRanked, setRemoteRanked] = useState<{
+    key: string;
+    filters: PivotFilterSpec[];
+    error: unknown;
+  }>({ key: '', filters: [], error: null });
+  useEffect(() => {
+    if (!remote || plans.length === 0) return undefined;
+    const abort = new AbortController();
+    Promise.all(plans.map((plan) => remote.load(plan.query, abort.signal))).then(
+      (answers) => {
+        if (abort.signal.aborted) return;
+        const filters = plans.map((plan, index) =>
+          rank(plan, toRecords(answers[index]!, plan.query)),
+        );
+        setRemoteRanked({ key: rankKey, filters, error: null });
+      },
+      (error: unknown) => {
+        if (!abort.signal.aborted) setRemoteRanked({ key: rankKey, filters: [], error });
+      },
+    );
+    return () => abort.abort();
+    // `remote` is named by its key, and the plans by theirs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rankKey]);
+  const rankError = remote && remoteRanked.key === rankKey ? remoteRanked.error : null;
+  const ranked =
+    plans.length === 0
+      ? []
+      : (localRanked ?? (remoteRanked.key === rankKey && !rankError ? remoteRanked.filters : null));
+
+  // The query only changes when the fields in use, the measures or the filters change: expanding
+  // or sorting never asks the source again.
+  const queryKey = JSON.stringify(
+    ranked
+      ? { ...buildQuery(resolved), filters: [...filterSpecs(resolved), ...ranked] }
+      : { waitingFor: plansKey },
+  );
+  const query = useMemo<PivotQuery>(() => {
+    const parsed = JSON.parse(queryKey) as PivotQuery | { waitingFor: string };
+    return 'waitingFor' in parsed ? { groupBy: [], measures: [], filters: [] } : parsed;
+  }, [queryKey]);
+  const waiting = ranked === null;
 
   const localRecords = useMemo(
     () => (local ? loadLocal(local, query, lookup) : null),
@@ -210,7 +355,6 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
   );
 
   const lazy = remote?.lazy === true;
-  const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<RemoteResult>(NOTHING_LOADED);
   const remoteKey = `${attempt}|${sourceKey(remote)}|${queryKey}`;
   // The blocks asked for under the current key. Moving on to another key (or leaving the page)
@@ -234,37 +378,32 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
       const { asked, abort } = session.current;
       if (asked.has(id)) return;
       asked.add(id);
-      const rowKeys = everything
-        ? rowFields.length
-        : Math.min(rowPath.length + 1, rowFields.length);
-      const columnKeys = everything
-        ? columnFields.length
-        : Math.min(columnPath.length + 1, columnFields.length);
-      const blockQuery: PivotQuery = everything
-        ? query
-        : {
-            ...query,
-            groupBy: [
-              ...rowFields.slice(0, rowKeys).map(groupSpec),
-              ...columnFields.slice(0, columnKeys).map(groupSpec),
-            ],
-            conditions: [
-              ...rowPath.map((value, index) => ({ ...groupSpec(rowFields[index]!), value })),
-              ...columnPath.map((value, index) => ({
-                ...groupSpec(columnFields[index]!),
-                value,
-              })),
-            ],
-          };
-      remote.load(blockQuery, abort.signal).then(
-        (groups) => {
+      const specs = (axisFields: ResolvedField[], path: PivotValue[]) =>
+        axisFields.slice(0, everything ? undefined : path.length + 1).map(groupSpec);
+      loadBlock(
+        (asked, abortSignal) => remote.load(asked, abortSignal),
+        everything
+          ? query
+          : {
+              ...query,
+              conditions: [
+                ...rowPath.map((value, index) => ({ ...groupSpec(rowFields[index]!), value })),
+                ...columnPath.map((value, index) => ({
+                  ...groupSpec(columnFields[index]!),
+                  value,
+                })),
+              ],
+            },
+        {
+          rows: specs(rowFields, rowPath),
+          columns: specs(columnFields, columnPath),
+          rowPath,
+          columnPath,
+        },
+        abort.signal,
+      ).then(
+        (block) => {
           if (abort.signal.aborted) return;
-          const block: CubeBlock = {
-            rowDepth: everything ? 0 : rowPath.length,
-            columnDepth: everything ? 0 : columnPath.length,
-            rowKeys,
-            records: toRecords(groups, query),
-          };
           setResult((current) => {
             const base =
               current.key === remoteKey ? current : { ...NOTHING_LOADED, key: remoteKey, queryKey };
@@ -292,7 +431,7 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
   );
 
   useEffect(() => {
-    if (!remote) return;
+    if (!remote || waiting) return;
     if (lazy) request(ROOT_BLOCK, [], [], false);
     else request(FULL_BLOCK, [], [], true);
     // `request` changes with the fields on every expansion; the first load only follows the query.
@@ -385,20 +524,29 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
       // A lazy source has not told us which headers exist below the open ones: opening all of
       // them takes everything.
       const { signal } = session.current.abort;
-      remote.load(query, signal).then(
-        (groups) => {
+      loadBlock(
+        (asked, abortSignal) => remote.load(asked, abortSignal),
+        query,
+        {
+          rows: rowFields.map(groupSpec),
+          columns: columnFields.map(groupSpec),
+          rowPath: [],
+          columnPath: [],
+        },
+        signal,
+      ).then(
+        (block) => {
           if (signal.aborted) return;
-          const records = toRecords(groups, query);
           setResult({
             key: remoteKey,
             queryKey,
-            blocks: { [FULL_BLOCK]: { rowDepth: 0, columnDepth: 0, records } },
+            blocks: { [FULL_BLOCK]: block },
             full: true,
             error: null,
           });
           apply(
             buildCube({
-              records,
+              records: block.records,
               rowFields,
               columnFields,
               measures: [],
@@ -427,8 +575,8 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
     ],
   );
 
-  const loading = remote !== null && (result.key !== remoteKey || missing.length > 0);
-  const error = remote !== null && result.key === remoteKey ? result.error : null;
+  const loading = remote !== null && !rankError && (result.key !== remoteKey || missing.length > 0);
+  const error = rankError ?? (remote !== null && result.key === remoteKey ? result.error : null);
 
   const layout = useMemo<PivotLayoutOptions>(
     () => ({
@@ -520,7 +668,7 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
           ...cell.rowPath.map((value, index) => ({ ...groupSpec(rowFields[index]!), value })),
           ...cell.columnPath.map((value, index) => ({ ...groupSpec(columnFields[index]!), value })),
         ],
-        filters: filterSpecs(resolved),
+        filters: query.filters,
         measure: measure ? measureSpec(measure) : undefined,
         ...page,
       };
@@ -529,7 +677,7 @@ export function usePivot<Row = PivotRow>(options: UsePivotOptions<Row>): PivotCo
         : ((await remote?.drillDown?.(drillQuery, signal)) ?? []);
       return Array.isArray(answer) ? { rows: answer, total: answer.length } : answer;
     },
-    [resolved, local, remote, lookup],
+    [resolved, local, remote, lookup, query],
   );
   const drill = useCallback(
     async (cell: PivotCellInfo) => (await drillPage(cell)).rows,

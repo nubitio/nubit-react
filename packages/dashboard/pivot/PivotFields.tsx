@@ -3,7 +3,9 @@ import type { PivotMenuItem } from './PivotMenu';
 import {
   areaFields,
   canDrop,
+  isFiltered,
   moveField,
+  rankedBy,
   setDisplayMode,
   setRunningTotal,
   setSortBySummary,
@@ -46,6 +48,15 @@ export interface PivotFieldFlags {
   allowFieldChanges: boolean;
 }
 
+/** The summaries a value offers: the ones it lists, or every one that needs nothing special. */
+function summaryTypesOf({ field }: ResolvedField): PivotSummaryType[] {
+  if (field.calculate || field.customSummary) return [];
+  if (field.summaryTypes) return field.summaryTypes;
+  // A measure without a data field has nothing to add up: it can only count rows.
+  if (!field.dataField && !field.selector) return ['count'];
+  return field.summaryType === 'countDistinct' ? ['countDistinct', 'count'] : SUMMARY_TYPES;
+}
+
 /** The options of one field: everything a drag or a click on the chip does, reachable by menu. */
 export function fieldMenuItems<Row = PivotRow>(
   controller: PivotController<Row>,
@@ -58,11 +69,10 @@ export function fieldMenuItems<Row = PivotRow>(
   const position = siblings.findIndex((sibling) => sibling.id === field.id);
 
   if (field.area === 'data') {
-    if (!field.field.calculate && !field.field.customSummary) {
+    const types = summaryTypesOf(field);
+    if (types.length > 0 && !(field.field.summaryTypes && types.length === 1)) {
       items.push({ key: 'h-summary', label: strings.summary, heading: true });
-      for (const type of SUMMARY_TYPES) {
-        // A measure without a data field has nothing to add up: it can only count rows.
-        if (!field.field.dataField && !field.field.selector && type !== 'count') continue;
+      for (const type of types) {
         items.push({
           key: `summary-${type}`,
           label: strings.summaryTypes[type],
@@ -85,12 +95,18 @@ export function fieldMenuItems<Row = PivotRow>(
         onSelect: () => update((state) => setDisplayMode(state, field.id, mode)),
       });
     }
-    items.push({ key: 'h-running', label: strings.runningTotal, heading: true, separator: true });
-    for (const [value, label] of [
-      [null, strings.runningTotalOff],
-      ['row', strings.runningTotalRow],
-      ['column', strings.runningTotalColumn],
-    ] as const) {
+    // Different values do not add up from one header to the next.
+    const accumulates = field.summaryType !== 'countDistinct';
+    if (accumulates) {
+      items.push({ key: 'h-running', label: strings.runningTotal, heading: true, separator: true });
+    }
+    for (const [value, label] of accumulates
+      ? ([
+          [null, strings.runningTotalOff],
+          ['row', strings.runningTotalRow],
+          ['column', strings.runningTotalColumn],
+        ] as const)
+      : []) {
       items.push({
         key: `running-${value}`,
         label,
@@ -173,10 +189,14 @@ function PivotFieldChip<Row>({ controller, field, drag, actions, flags }: ChipPr
   const caption = field.field.caption;
   const sortable = (field.area === 'row' || field.area === 'column') && flags.allowSorting;
   const filterable = field.area !== 'data' && flags.allowFiltering;
-  const filtered = field.filterValues !== null && field.filterValues.length > 0;
+  const filtered = isFiltered(field) || rankedBy(controller.resolved, field) !== null;
   const descending = field.sortOrder === 'desc';
   const summaryNote =
-    field.area === 'data' && !field.field.calculate && field.summaryType !== 'sum'
+    field.area === 'data' &&
+    !field.field.calculate &&
+    field.summaryType !== 'sum' &&
+    // Its caption already says what it counts.
+    field.field.summaryTypes?.length !== 1
       ? strings.summaryTypes[field.summaryType]
       : null;
   const menu = () => {
@@ -241,7 +261,8 @@ function PivotFieldChip<Row>({ controller, field, drag, actions, flags }: ChipPr
           aria-pressed={filtered}
           onClick={() => actions.openFilter(field)}
         >
-          <i className={`ph${filtered ? '-fill' : ''} ph-funnel`} aria-hidden="true" />
+          {/* The filled weight is a font of its own that apps do not load: the color says it is on. */}
+          <i className="ph ph-funnel" aria-hidden="true" />
         </button>
       ) : null}
       <button

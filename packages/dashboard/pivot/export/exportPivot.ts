@@ -1,9 +1,9 @@
 import { isPercentMode } from '../engine/cube';
-import { excelNumberFormat } from '../engine/format';
+import { excelNumberFormat, formatPivotNumber } from '../engine/format';
 import type { AxisHeaderCell } from '../engine/layout';
 import type { PivotModel } from '../engine/model';
 import { fieldValueText } from '../engine/grouping';
-import { isFiltered, type ResolvedField } from '../state';
+import { isFiltered, rankedBy, type ResolvedField } from '../state';
 import type { PivotStrings } from '../strings';
 import { writeXlsx, type Sheet, type SheetCell, type SheetStyle } from './xlsx';
 
@@ -29,7 +29,23 @@ const FILTER_VALUES = 20;
 
 /** The filters in force, spelled for a reader of the exported file. */
 export function filterDetails(resolved: ResolvedField[], strings: PivotStrings) {
-  return resolved.filter(isFiltered).map((field): PivotExportDetail => {
+  const ranked = resolved.flatMap((field): PivotExportDetail[] => {
+    const measure = rankedBy(resolved, field);
+    const rule = field.filterBySummary;
+    if (!measure || !rule) return [];
+    const number = (value: number | undefined) =>
+      value === undefined ? '' : formatPivotNumber(value, measure.field.format, false);
+    return [
+      {
+        label: field.field.caption,
+        value:
+          rule.type === 'range'
+            ? strings.rangeOf(measure.field.caption, number(rule.from), number(rule.to))
+            : strings.rankOf(rule.type, rule.count, measure.field.caption),
+      },
+    ];
+  });
+  const listedFilters = resolved.filter(isFiltered).map((field): PivotExportDetail => {
     const values = field.filterValues ?? [];
     const listed = values
       .slice(0, FILTER_VALUES)
@@ -42,6 +58,7 @@ export function filterDetails(resolved: ResolvedField[], strings: PivotStrings) 
       value: field.filterType === 'include' ? text : strings.allExcept(text),
     };
   });
+  return [...listedFilters, ...ranked];
 }
 
 const kindStyle = (cell: AxisHeaderCell): SheetStyle =>

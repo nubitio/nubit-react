@@ -27,7 +27,9 @@ import {
   readStoredViews,
   setColumnWidth,
   setExpansion,
+  isMeasure,
   setFilter,
+  setFilterBySummary,
   setSortBySummary,
   writeStoredViews,
   type ResolvedField,
@@ -187,6 +189,9 @@ export function PivotGrid<Row = PivotRow>(props: PivotGridProps<Row>) {
   const measures = areaFields(resolved, 'data');
   const cornerText = rowFields.map((field) => field.field.caption).join(' / ');
   const filterField = filterId ? resolved.find((field) => field.id === filterId) : undefined;
+  const summaryFilterMeasures = resolved.filter(
+    (field) => field.area === 'data' || (field.area === null && !field.hidden && isMeasure(field)),
+  );
   const canDrill = drillDown !== false && controller.drillDown !== null;
   const fileName = exportFileName ?? title ?? 'pivot';
 
@@ -490,11 +495,18 @@ export function PivotGrid<Row = PivotRow>(props: PivotGridProps<Row>) {
         <PivotHeaderFilter
           key={filterField.id}
           field={filterField}
+          measures={summaryFilterMeasures}
           strings={strings}
           loadOptions={controller.filterOptions}
           searchOptions={controller.searchFilterOptions}
-          onApply={(type, values) =>
-            update((state) => setFilter(state, filterField.id, type, values))
+          onApply={(type, values, bySummary) =>
+            update((state) =>
+              setFilterBySummary(
+                setFilter(state, filterField.id, type, values),
+                filterField.id,
+                bySummary,
+              ),
+            )
           }
           onClose={() => setFilterId(null)}
         />

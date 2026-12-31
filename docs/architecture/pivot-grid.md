@@ -47,6 +47,7 @@ const fields: PivotField[] = [
 | Sort headers                  | Click the chip (asc / desc)                                                 |
 | Sort by a number              | Right-click a column (or row) header → _Sort X by this column_              |
 | Filter                        | Funnel on a chip: tick the values that take part                            |
+| Keep the best or the worst    | Funnel on a chip → _By a value_: the 10 highest, the lowest, or a range     |
 | Summarize a value differently | Chip menu → sum, count, average, minimum, maximum                           |
 | Show a value differently      | Chip menu → % of totals, difference from previous, running total            |
 | See the rows behind a number  | Double click a cell, <kbd>Enter</kbd> on it, or its context menu            |
@@ -81,6 +82,13 @@ A field is a row or column header, a filter or a value, depending on the area it
   evaluated at every level, so a margin percentage is right on subtotals too, and it may read a
   value that is not on screen (even one declared `visible: false`). Ask for the inputs before
   branching on them: the grid finds what a formula reads by running it once.
+- **Different values.** `summaryType: 'countDistinct'` counts customers or tickets once however many
+  rows they have, on every total. List it in `summaryTypes` to offer it in the menu, or list it alone
+  to fix it: `{ id: 'customers', dataField: 'customer', summaryTypes: ['countDistinct'] }`.
+- **Filters by a value.** `filterBySummary: { field: 'sales', type: 'top', count: 10 }` (`top`,
+  `bottom` or `range` with `from` / `to`) keeps the headers of a field by their total of a value, on
+  screen or not, calculated or not. It looks at the whole grid, not at each parent, after the other
+  filters by list; what is left out does not count in any total.
 - **Variations.** "Difference from previous" on a date field compares with the period right before in
   the calendar, whatever the sort order, and is empty when that period has no data: April is never
   compared with January because February and March are missing. `allowCrossGroupCalculation` lets
@@ -150,6 +158,12 @@ Rules for the server:
   back as `{ sum, count }`, never as a finished average; `min` / `max` as `{ min, max }` or a
   number; `sum` and `count` as a number. Decimal text (`"123.45"`, what databases return for money)
   is read as a number.
+- `countDistinct` comes back as a number or `{ count }`. It cannot be merged, so besides the finest
+  groups the grid asks for each level of totals with a shorter `groupBy` (empty for the grand total)
+  and only those measures. A source without a `countDistinct` measure never sees those calls.
+- A filter by a value asks first for the totals of its field (one `groupBy` entry) and then sends the
+  headers it keeps as one more `include` filter, which may be empty and may carry thousands of
+  values.
 - Group values must match what the grid computes for the same interval: `year` → `2026`,
   `quarter` → `1`-`4`, `month` → `1`-`12`, `yearMonth` → `"2026-03"`, `date` → `"2026-03-01"`,
   `day` → `1`-`31`, `dayOfWeek` → `0` (Sunday) - `6`, a numeric interval → the bucket's lower bound.

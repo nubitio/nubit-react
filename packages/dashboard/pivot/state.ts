@@ -3,6 +3,7 @@ import type {
   PivotDisplayMode,
   PivotField,
   PivotFieldState,
+  PivotFilterBySummary,
   PivotFilterSpec,
   PivotGroupSpec,
   PivotMeasureSpec,
@@ -35,6 +36,7 @@ export interface ResolvedField {
   sortBySummary: PivotSortBySummary | null;
   filterType: 'include' | 'exclude';
   filterValues: PivotValue[] | null;
+  filterBySummary: PivotFilterBySummary | null;
   summaryType: PivotSummaryType;
   summaryDisplayMode: PivotDisplayMode;
   runningTotal: 'row' | 'column' | null;
@@ -43,11 +45,22 @@ export interface ResolvedField {
 const pick = <T>(stored: T | undefined, declared: T | undefined, fallback: T): T =>
   stored !== undefined ? stored : declared !== undefined ? declared : fallback;
 
+function summaryTypeOf<Row>(field: PivotField<Row>, stored: PivotFieldState): PivotSummaryType {
+  const declared =
+    field.summaryType ??
+    field.summaryTypes?.[0] ??
+    (field.customSummary ? 'custom' : field.dataField ? 'sum' : 'count');
+  const chosen = stored.summaryType;
+  // A layout saved before the choices changed may ask for one that is no longer there.
+  return chosen === undefined || field.summaryTypes?.includes(chosen) === false ? declared : chosen;
+}
+
 export function resolveFields<Row>(fields: PivotField<Row>[], state: PivotState): ResolvedField[] {
   return fields.map((field, order) => {
     const id = fieldId(field as PivotField<never>);
     const stored: PivotFieldState = state.fields[id] ?? {};
     const hidden = field.visible === false;
+    const summaryType = summaryTypeOf(field, stored);
     return {
       id,
       field: field as unknown as PivotField,
@@ -62,17 +75,22 @@ export function resolveFields<Row>(fields: PivotField<Row>[], state: PivotState)
       ),
       filterType: pick<'include' | 'exclude'>(stored.filterType, field.filterType, 'include'),
       filterValues: pick<PivotValue[] | null>(stored.filterValues, field.filterValues, null),
-      summaryType: pick<PivotSummaryType>(
-        stored.summaryType,
-        field.summaryType,
-        field.customSummary ? 'custom' : field.dataField ? 'sum' : 'count',
+      filterBySummary: pick<PivotFilterBySummary | null>(
+        stored.filterBySummary,
+        field.filterBySummary,
+        null,
       ),
+      summaryType,
       summaryDisplayMode: pick<PivotDisplayMode>(
         stored.summaryDisplayMode,
         field.summaryDisplayMode,
         'value',
       ),
-      runningTotal: pick<'row' | 'column' | null>(stored.runningTotal, field.runningTotal, null),
+      // Different values do not add up from one header to the next.
+      runningTotal:
+        summaryType === 'countDistinct'
+          ? null
+          : pick<'row' | 'column' | null>(stored.runningTotal, field.runningTotal, null),
     };
   });
 }
@@ -94,6 +112,17 @@ export const measureSpec = (resolved: ResolvedField): PivotMeasureSpec => ({
   summaryType: resolved.summaryType,
 });
 
+/** Whether a field is meant to be a value rather than a header. */
+export function isMeasure({ field }: ResolvedField): boolean {
+  return (
+    field.calculate !== undefined ||
+    field.customSummary !== undefined ||
+    field.summaryType !== undefined ||
+    field.format !== undefined ||
+    (field.dataType === 'number' && field.groupInterval === undefined)
+  );
+}
+
 export const isFiltered = (resolved: ResolvedField): boolean =>
   resolved.area !== null &&
   resolved.area !== 'data' &&
@@ -108,6 +137,16 @@ export function filterSpecs(resolved: ResolvedField[], except?: string): PivotFi
       type: field.filterType,
       values: field.filterValues ?? [],
     }));
+}
+
+/** The measure a field is filtered by, or `null` when it is not, or the measure is gone. */
+export function rankedBy(resolved: ResolvedField[], field: ResolvedField): ResolvedField | null {
+  const rule = field.filterBySummary;
+  if (!rule || field.area === null || field.area === 'data') return null;
+  if (rule.type === 'range' ? rule.from === undefined && rule.to === undefined : rule.count < 1) {
+    return null;
+  }
+  return resolved.find((candidate) => candidate.id === rule.field) ?? null;
 }
 
 const dependencyCache = new WeakMap<object, string[]>();
@@ -141,7 +180,10 @@ function calculateDependencies(calculate: NonNullable<PivotField['calculate']>):
  * The measures that need an aggregate: the plain ones in the data area, plus whatever the
  * calculated ones read, even when that field is not on screen (a margin needs the cost).
  */
-export function storedMeasures(resolved: ResolvedField[]): ResolvedField[] {
+export function storedMeasures(
+  resolved: ResolvedField[],
+  shown: ResolvedField[] = areaFields(resolved, 'data'),
+): ResolvedField[] {
   const byId = new Map(resolved.map((field) => [field.id, field]));
   const stored = new Map<string, ResolvedField>();
   const seen = new Set<string>();
@@ -157,7 +199,7 @@ export function storedMeasures(resolved: ResolvedField[]): ResolvedField[] {
       if (dependency) visit(dependency);
     }
   };
-  areaFields(resolved, 'data').forEach(visit);
+  shown.forEach(visit);
   return [...stored.values()];
 }
 
@@ -247,6 +289,12 @@ export const setFilter = (
   filterType: 'include' | 'exclude',
   filterValues: PivotValue[] | null,
 ) => patchField(state, id, { filterType, filterValues });
+
+export const setFilterBySummary = (
+  state: PivotState,
+  id: string,
+  filterBySummary: PivotFilterBySummary | null,
+) => patchField(state, id, { filterBySummary });
 
 export const setSummaryType = (state: PivotState, id: string, summaryType: PivotSummaryType) =>
   patchField(state, id, { summaryType });

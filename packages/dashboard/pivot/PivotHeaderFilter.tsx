@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AppDialog, Button, Checkbox, Spinner, TextField } from '@nubitio/ui';
+import { AppDialog, Button, Checkbox, SegmentedControl, Spinner, TextField } from '@nubitio/ui';
+import { PivotSummaryFilter, draftOf, ruleOf } from './PivotSummaryFilter';
 import { pathKey } from './engine/grouping';
 import type { ResolvedField } from './state';
 import type { PivotStrings } from './strings';
-import type { PivotValue } from './types';
+import type { PivotFilterBySummary, PivotValue } from './types';
 import type { PivotFilterOption } from './usePivot';
 
 export interface PivotHeaderFilterProps {
   field: ResolvedField;
+  /** The values the field can be filtered by; without any, only its own values are offered. */
+  measures?: ResolvedField[];
   strings: PivotStrings;
   loadOptions: (fieldId: string) => Promise<PivotFilterOption[]>;
   /** Searches the values on the server; `null` when `loadOptions` has them all. */
@@ -18,7 +21,11 @@ export interface PivotHeaderFilterProps {
         signal?: AbortSignal,
       ) => Promise<{ options: PivotFilterOption[]; hasMore: boolean }>)
     | null;
-  onApply: (type: 'include' | 'exclude', values: PivotValue[] | null) => void;
+  onApply: (
+    type: 'include' | 'exclude',
+    values: PivotValue[] | null,
+    bySummary: PivotFilterBySummary | null,
+  ) => void;
   onClose: () => void;
 }
 
@@ -33,12 +40,20 @@ const keyOf = (value: PivotValue) => pathKey([value]);
 /** Picks which values of a field take part: the grid's header filter. */
 export function PivotHeaderFilter({
   field,
+  measures = [],
   strings,
   loadOptions,
   searchOptions = null,
   onApply,
   onClose,
 }: PivotHeaderFilterProps) {
+  const [mode, setMode] = useState<'values' | 'summary'>(() =>
+    field.filterBySummary && measures.length > 0 ? 'summary' : 'values',
+  );
+  const [draft, setDraft] = useState(() => draftOf(field.filterBySummary, measures));
+  // Until the person writes a rule, the one there was stays.
+  const [drafted, setDrafted] = useState(field.filterBySummary !== null);
+  const rule = drafted ? ruleOf(draft, measures) : null;
   const [options, setOptions] = useState<PivotFilterOption[] | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -122,28 +137,23 @@ export function PivotHeaderFilter({
       setListed(new Map());
     } else set(matches, !allOn);
   };
+  /** What the list says; what it said before while it has not loaded. */
+  const chosen = (): ['include' | 'exclude', PivotValue[] | null] => {
+    if (!options) return [field.filterType, field.filterValues];
+    if (remote) return [type, listed.size > 0 ? [...listed.values()] : null];
+    const excluded = options.filter((option) => !isOn(option));
+    const included = options.filter(isOn);
+    if (excluded.length === 0) return ['include', null];
+    // Store the shorter list: it survives new values showing up in the data the way the user means.
+    return included.length <= excluded.length
+      ? ['include', included.map((o) => o.value)]
+      : ['exclude', excluded.map((o) => o.value)];
+  };
   const apply = () => {
-    if (!options) return;
-    if (remote) {
-      onApply(type, listed.size > 0 ? [...listed.values()] : null);
-    } else {
-      const excluded = options.filter((option) => !isOn(option));
-      const included = options.filter(isOn);
-      if (excluded.length === 0) onApply('include', null);
-      // Store the shorter list: it survives new values showing up in the data the way the user means.
-      else if (included.length <= excluded.length)
-        onApply(
-          'include',
-          included.map((o) => o.value),
-        );
-      else
-        onApply(
-          'exclude',
-          excluded.map((o) => o.value),
-        );
-    }
+    onApply(...chosen(), rule);
     onClose();
   };
+  const incomplete = mode === 'summary' ? rule === null : !options;
 
   return (
     <AppDialog
@@ -157,20 +167,45 @@ export function PivotHeaderFilter({
           <Button
             variant="ghost"
             onClick={() => {
-              onApply('include', null);
+              onApply('include', null, null);
               onClose();
             }}
           >
             {strings.clearFilter}
           </Button>
           <Button onClick={onClose}>{strings.cancel}</Button>
-          <Button variant="primary" onClick={apply} disabled={!options || nothingOn}>
+          <Button variant="primary" onClick={apply} disabled={incomplete || nothingOn}>
             {strings.apply}
           </Button>
         </>
       }
     >
-      {failed ? (
+      {measures.length > 0 ? (
+        <SegmentedControl
+          size="sm"
+          className="nb-pivot-filter__mode"
+          ariaLabel={strings.filterMode}
+          value={mode}
+          onChange={(next) => {
+            setMode(next);
+            if (next === 'summary') setDrafted(true);
+            // Looking at the other tab is not asking for a filter.
+            else if (!field.filterBySummary) setDrafted(false);
+          }}
+          options={[
+            { value: 'values', label: strings.filterByValues },
+            { value: 'summary', label: strings.filterBySummary },
+          ]}
+        />
+      ) : null}
+      {mode === 'summary' ? (
+        <PivotSummaryFilter
+          draft={draft}
+          measures={measures}
+          strings={strings}
+          onChange={setDraft}
+        />
+      ) : failed ? (
         <p className="nb-pivot-filter__note">{strings.loadError}</p>
       ) : !options ? (
         <div className="nb-pivot-filter__loading">

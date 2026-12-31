@@ -48,6 +48,11 @@ export interface CubeBlock {
   /** How many of each record's keys are row keys. Defaults to every row field. */
   rowKeys?: number;
   records: GroupRecord[];
+  /**
+   * The levels above the records, for the measures that do not add up. Their accumulators are the
+   * `countDistinct` ones alone, in the order of the query.
+   */
+  totals?: Array<{ rowKeys: number; records: GroupRecord[] }>;
 }
 
 export interface CubeInput {
@@ -216,6 +221,11 @@ export function buildCube(input: CubeInput): PivotCube {
     measure.summaryType === 'custom' ? measure.field.customSummary : undefined,
   );
   const cells = new Map<string, Accumulator[]>();
+  // A count of different values as the source gave it, for its own cell and no other.
+  const exact = new Map<string, Accumulator>();
+  const distinct = stored.flatMap((measure, index) =>
+    measure.summaryType === 'countDistinct' ? [index] : [],
+  );
   const cellKey = (row: HeaderNode, column: HeaderNode) => `${row.id}|${column.id}`;
   const rowCount = rowFields.length;
 
@@ -228,6 +238,12 @@ export function buildCube(input: CubeInput): PivotCube {
       const rowKeys = block.rowKeys ?? rowCount;
       const rowChain = rows.chain(record.keys.slice(0, rowKeys));
       const columnChain = columns.chain(record.keys.slice(rowKeys, rowKeys + columnFields.length));
+      for (const index of distinct) {
+        const source = record.accumulators[index];
+        if (source && !source.distinct) {
+          exact.set(`${cellKey(rowChain.at(-1)!, columnChain.at(-1)!)}|${index}`, source);
+        }
+      }
       for (const row of rowChain) {
         if (row.level < block.rowDepth) continue;
         for (const column of columnChain) {
@@ -246,6 +262,16 @@ export function buildCube(input: CubeInput): PivotCube {
       }
     }
     for (const [key, cell] of own) cells.set(key, cell);
+    for (const { rowKeys, records } of block.totals ?? []) {
+      for (const record of records) {
+        const row = rows.chain(record.keys.slice(0, rowKeys)).at(-1)!;
+        const column = columns.chain(record.keys.slice(rowKeys)).at(-1)!;
+        distinct.forEach((index, order) => {
+          const source = record.accumulators[order];
+          if (source) exact.set(`${cellKey(row, column)}|${index}`, source);
+        });
+      }
+    }
   }
 
   const baseCache = new Map<string, number | null>();
@@ -274,11 +300,15 @@ export function buildCube(input: CubeInput): PivotCube {
       if (result !== null && !Number.isFinite(result)) result = null;
     } else {
       const index = storedIndex.get(id);
-      const cell = cells.get(cellKey(row, column));
+      const at = cellKey(row, column);
+      const own = index === undefined ? undefined : cells.get(at)?.[index];
+      // Without the source's own number for this cell there is none: adding the parts would be wrong.
+      const known =
+        resolved.summaryType === 'countDistinct' && !own?.distinct
+          ? exact.get(`${at}|${index}`)
+          : own;
       result =
-        index === undefined || !cell
-          ? null
-          : accumulatorResult(cell[index], resolved.summaryType, customs[index]);
+        index === undefined ? null : accumulatorResult(known, resolved.summaryType, customs[index]);
     }
     baseCache.set(key, result);
     return result;

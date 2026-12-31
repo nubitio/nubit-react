@@ -9,6 +9,8 @@ export interface Accumulator {
   min: number | null;
   max: number | null;
   custom?: unknown;
+  /** Local data only: the different values seen, so that totals count each one once. */
+  distinct?: Set<unknown>;
 }
 
 export const emptyAccumulator = (): Accumulator => ({ sum: 0, count: 0, min: null, max: null });
@@ -49,6 +51,13 @@ export function stepAccumulator(acc: Accumulator, raw: unknown, countsRows: bool
   acc.max = higher(acc.max, numeric);
 }
 
+/** Notes one more value to tell apart. Nothing is not a value. */
+export function stepDistinct(acc: Accumulator, raw: unknown): void {
+  acc.distinct ??= new Set();
+  if (raw === null || raw === undefined || raw === '') return;
+  acc.distinct.add(raw instanceof Date ? raw.getTime() : raw);
+}
+
 export function mergeAccumulator(
   target: Accumulator,
   source: Accumulator,
@@ -58,6 +67,10 @@ export function mergeAccumulator(
   target.count += source.count;
   target.min = lower(target.min, source.min);
   target.max = higher(target.max, source.max);
+  if (source.distinct) {
+    target.distinct ??= new Set();
+    for (const value of source.distinct) target.distinct.add(value);
+  }
   if (custom && source.custom !== undefined) {
     target.custom =
       target.custom === undefined
@@ -76,7 +89,7 @@ export function accumulatorFromRemote(
   if (typeof value === 'number' || typeof value === 'string') {
     const numeric = toNumber(value);
     if (numeric === null) return acc;
-    if (summaryType === 'count') {
+    if (summaryType === 'count' || summaryType === 'countDistinct') {
       acc.count = numeric;
     } else {
       acc.sum = numeric;
@@ -104,6 +117,10 @@ export function accumulatorResult(
   switch (summaryType) {
     case 'count':
       return acc.count > 0 ? acc.count : null;
+    case 'countDistinct': {
+      const count = acc.distinct ? acc.distinct.size : acc.count;
+      return count > 0 ? count : null;
+    }
     case 'sum':
       return acc.count > 0 ? acc.sum + (acc.carry ?? 0) : null;
     case 'avg':

@@ -8,7 +8,7 @@ import {
   type PivotFieldActions,
   type PivotFieldFlags,
 } from './PivotFields';
-import { canDrop, moveField, type ResolvedField } from './state';
+import { canDrop, isMeasure, moveField, type ResolvedField } from './state';
 import type { PivotArea } from './types';
 import type { PivotController } from './usePivot';
 
@@ -23,12 +23,7 @@ export interface PivotFieldChooserProps<Row> {
 /** The area a field lands in when it is simply ticked: measures to Values, the rest to Rows. */
 function defaultArea(field: ResolvedField): PivotArea {
   const definition = field.field;
-  const measure =
-    definition.calculate !== undefined ||
-    definition.customSummary !== undefined ||
-    definition.summaryType !== undefined ||
-    definition.format !== undefined ||
-    (definition.dataType === 'number' && definition.groupInterval === undefined);
+  const measure = isMeasure(field);
   const preferred: PivotArea[] = measure ? ['data', 'row'] : ['row', 'column', 'filter', 'data'];
   return preferred.find((area) => canDrop(definition, area)) ?? 'data';
 }

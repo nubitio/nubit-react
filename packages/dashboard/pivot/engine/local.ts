@@ -7,7 +7,7 @@ import type {
   PivotRow,
   PivotValue,
 } from '../types';
-import { emptyAccumulator, stepAccumulator, type Accumulator } from './accumulator';
+import { emptyAccumulator, stepAccumulator, stepDistinct, type Accumulator } from './accumulator';
 import { pathKey, rowGroupValue } from './grouping';
 
 /** One finest group with its running aggregates, the common currency of local and remote data. */
@@ -77,7 +77,8 @@ export function loadLocal(rows: PivotRow[], query: PivotQuery, lookup: FieldLook
       const selector = measureSelectors[index];
       const countsRows = !selector && !spec.dataField;
       const raw = selector ? selector(row) : spec.dataField ? row[spec.dataField] : undefined;
-      stepAccumulator(acc, raw, countsRows);
+      if (spec.summaryType === 'countDistinct') stepDistinct(acc, raw);
+      else stepAccumulator(acc, raw, countsRows);
     }
   }
   return [...groups.values()];

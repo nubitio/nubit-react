@@ -28,6 +28,22 @@ export interface PivotStrings {
   sortedDescending: (field: string) => string;
   filter: (field: string) => string;
   filterActive: string;
+  filterMode: string;
+  filterByValues: string;
+  filterBySummary: string;
+  filterBySummaryNote: string;
+  filterKeep: string;
+  filterTop: string;
+  filterBottom: string;
+  filterRange: string;
+  filterMeasure: string;
+  filterCount: string;
+  filterFrom: string;
+  filterTo: string;
+  /** A filter by a value as the exported workbook spells it. */
+  rankOf: (type: 'top' | 'bottom', count: number, measure: string) => string;
+  /** An open end comes empty. */
+  rangeOf: (measure: string, from: string, to: string) => string;
   searchValues: string;
   selectAll: string;
   noValues: string;
@@ -108,6 +124,26 @@ export const EN_PIVOT_STRINGS: PivotStrings = {
   sortedDescending: (field) => `${field}: descending. Switch to ascending`,
   filter: (field) => `Filter ${field}`,
   filterActive: 'Filtered',
+  filterMode: 'Filter by',
+  filterByValues: 'List',
+  filterBySummary: 'By a value',
+  filterBySummaryNote: 'The rest is left out of the totals too.',
+  filterKeep: 'Keep',
+  filterTop: 'The highest',
+  filterBottom: 'The lowest',
+  filterRange: 'The ones between two numbers',
+  filterMeasure: 'By',
+  filterCount: 'How many',
+  filterFrom: 'From',
+  filterTo: 'To',
+  rankOf: (type, count, measure) =>
+    `${count} with the ${type === 'top' ? 'highest' : 'lowest'} ${measure}`,
+  rangeOf: (measure, from, to) =>
+    from && to
+      ? `${measure} from ${from} to ${to}`
+      : from
+        ? `${measure} from ${from}`
+        : `${measure} up to ${to}`,
   searchValues: 'Search',
   selectAll: 'Select all',
   noValues: 'No values',
@@ -133,6 +169,7 @@ export const EN_PIVOT_STRINGS: PivotStrings = {
   summaryTypes: {
     sum: 'Sum',
     count: 'Count',
+    countDistinct: 'Different values',
     min: 'Minimum',
     max: 'Maximum',
     avg: 'Average',
@@ -204,6 +241,26 @@ export const ES_PIVOT_STRINGS: PivotStrings = {
   sortedDescending: (field) => `${field}: descendente. Cambiar a ascendente`,
   filter: (field) => `Filtrar ${field}`,
   filterActive: 'Con filtro',
+  filterMode: 'Filtrar por',
+  filterByValues: 'Lista',
+  filterBySummary: 'Por un valor',
+  filterBySummaryNote: 'Lo demás tampoco cuenta en los totales.',
+  filterKeep: 'Mostrar',
+  filterTop: 'Los más altos',
+  filterBottom: 'Los más bajos',
+  filterRange: 'Los que están entre dos cifras',
+  filterMeasure: 'Según',
+  filterCount: 'Cuántos',
+  filterFrom: 'Desde',
+  filterTo: 'Hasta',
+  rankOf: (type, count, measure) =>
+    `${count} con ${measure} más ${type === 'top' ? 'alto' : 'bajo'}`,
+  rangeOf: (measure, from, to) =>
+    from && to
+      ? `${measure} de ${from} a ${to}`
+      : from
+        ? `${measure} desde ${from}`
+        : `${measure} hasta ${to}`,
   searchValues: 'Buscar',
   selectAll: 'Seleccionar todo',
   noValues: 'Sin valores',
@@ -229,6 +286,7 @@ export const ES_PIVOT_STRINGS: PivotStrings = {
   summaryTypes: {
     sum: 'Suma',
     count: 'Cuenta',
+    countDistinct: 'Valores únicos',
     min: 'Mínimo',
     max: 'Máximo',
     avg: 'Promedio',

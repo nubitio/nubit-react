@@ -400,6 +400,165 @@ describe('lazy source', () => {
   });
 });
 
+describe('values that do not add up and filters by a value', () => {
+  const TICKETS = [
+    { month: 1, city: 'Lima', customer: 'Ana', amount: 100 },
+    { month: 1, city: 'Lima', customer: 'Luis', amount: 50 },
+    { month: 1, city: 'Cusco', customer: 'Ana', amount: 10 },
+    { month: 2, city: 'Lima', customer: 'Ana', amount: 30 },
+    { month: 2, city: 'Piura', customer: 'Eva', amount: 70 },
+    { month: 2, city: 'Piura', customer: null, amount: 5 },
+  ];
+  const CITY_FIELDS: PivotField[] = [
+    { dataField: 'city', caption: 'City', area: 'row', areaIndex: 0 },
+    { dataField: 'customer', id: 'who', caption: 'Who' },
+    { dataField: 'month', caption: 'Month', area: 'column' },
+    {
+      id: 'customers',
+      dataField: 'customer',
+      caption: 'Customers',
+      summaryTypes: ['countDistinct'],
+      area: 'data',
+    },
+    { dataField: 'amount', caption: 'Sales', format: 'number' },
+  ];
+  /** GROUP BY, WHERE and COUNT(DISTINCT …) as a server does them. */
+  const server = (lazy: boolean) => {
+    const load = vi.fn<PivotDataSource['load']>(async (query) => {
+      const groups = new Map<string, { keys: (string | number)[]; rows: typeof TICKETS }>();
+      for (const row of TICKETS) {
+        const read = (spec: { dataField?: string }) => row[spec.dataField as keyof typeof row];
+        if (query.conditions?.some((condition) => read(condition) !== condition.value)) continue;
+        if (query.filters.some((filter) => !filter.values.includes(read(filter)))) continue;
+        const keys = query.groupBy.map((spec) => read(spec) as string | number);
+        const group = groups.get(JSON.stringify(keys)) ?? { keys, rows: [] };
+        group.rows.push(row);
+        groups.set(JSON.stringify(keys), group);
+      }
+      return [...groups.values()].map(({ keys, rows }) => ({
+        keys,
+        values: query.measures.map(({ dataField, summaryType }) => {
+          const values = rows.map((row) => row[dataField as keyof typeof row]);
+          return summaryType === 'countDistinct'
+            ? { count: new Set(values.filter((value) => value !== null)).size }
+            : values.reduce<number>((sum, value) => sum + Number(value), 0);
+        }),
+      }));
+    });
+    return { load, lazy } satisfies PivotDataSource;
+  };
+  // Ana bought in two cities and in both months, and she is one customer.
+  const CUSTOMERS = [
+    ['1', '', '1'],
+    ['2', '1', '2'],
+    ['', '1', '1'],
+    ['2', '2', '3'],
+  ];
+
+  it.each([
+    ['local rows', () => TICKETS],
+    ['a remote source', () => server(false)],
+    ['a lazy source', () => server(true)],
+  ])('counts each customer once in every total, from %s', async (_, source) => {
+    render(<PivotGrid fields={CITY_FIELDS} dataSource={source()} />);
+    await waitFor(() => expect(cellTexts()).toEqual(CUSTOMERS));
+  });
+
+  it('asks a lazy source for the totals of a header it opens', async () => {
+    const source = server(true);
+    const fields = CITY_FIELDS.map((field) =>
+      field.id === 'who' ? { ...field, area: 'row' as const, areaIndex: 1 } : field,
+    );
+    render(<PivotGrid fields={fields} dataSource={source} />);
+    await waitFor(() => expect(cellTexts()).toEqual(CUSTOMERS));
+    expect(source.load).toHaveBeenCalledTimes(4);
+    fireEvent.click(screen.getByRole('button', { name: 'Expand Lima' }));
+    await waitFor(() => expect(rowHeaders()).toContain('Luis'));
+    // Ana, Luis and the total of Lima, which was already there.
+    expect(cellTexts().slice(1, 4)).toEqual([
+      ['1', '1', '1'],
+      ['1', '', '1'],
+      ['2', '1', '2'],
+    ]);
+    expect(source.load).toHaveBeenCalledTimes(6);
+    fireEvent.click(screen.getByRole('button', { name: 'Expand all' }));
+    await waitFor(() => expect(rowHeaders()).toContain('Eva'));
+    expect(cellTexts().at(-1)).toEqual(['2', '2', '3']);
+  });
+
+  it.each([
+    ['local rows', () => TICKETS],
+    ['a lazy source', () => server(true)],
+  ])('keeps the best headers and leaves the rest out of the totals, from %s', async (_, source) => {
+    render(
+      <PivotGrid
+        fields={CITY_FIELDS}
+        dataSource={source()}
+        defaultState={{
+          fields: { city: { filterBySummary: { field: 'amount', type: 'top', count: 2 } } },
+          rowExpansion: {},
+          columnExpansion: {},
+        }}
+      />,
+    );
+    // Lima sold 180 and Piura 75; Cusco, with 10, is out.
+    await waitFor(() => expect(rowHeaders()).toEqual(['Lima', 'Piura', 'Grand total']));
+    expect(cellTexts().at(-1)).toEqual(['2', '2', '3']);
+  });
+
+  it('says so when the ranking cannot be loaded, and tries again', async () => {
+    const source = server(true);
+    source.load.mockRejectedValueOnce(new Error('down'));
+    render(
+      <PivotGrid
+        fields={CITY_FIELDS}
+        dataSource={source}
+        defaultState={{
+          fields: { city: { filterBySummary: { field: 'amount', type: 'range', to: 20 } } },
+          rowExpansion: {},
+          columnExpansion: {},
+        }}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(rowHeaders()).toEqual(['Cusco', 'Grand total']));
+  });
+
+  it('is set and cleared from the filter of a field', async () => {
+    render(<PivotGrid fields={CITY_FIELDS} dataSource={TICKETS} />);
+    const open = async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Filter City/ }));
+      return within(await screen.findByRole('dialog'));
+    };
+    let dialog = await open();
+    fireEvent.click(dialog.getByRole('button', { name: 'By a value' }));
+    fireEvent.change(dialog.getByLabelText('By'), { target: { value: 'amount' } });
+    fireEvent.change(dialog.getByLabelText('How many'), { target: { value: '0' } });
+    expect(dialog.getByRole('button', { name: 'Apply' })).toHaveProperty('disabled', true);
+    fireEvent.change(dialog.getByLabelText('How many'), { target: { value: '1' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
+    expect(rowHeaders()).toEqual(['Lima', 'Grand total']);
+    dialog = await open();
+    expect(dialog.getByLabelText('How many')).toHaveProperty('value', '1');
+    fireEvent.change(dialog.getByLabelText('Keep'), { target: { value: 'range' } });
+    fireEvent.change(dialog.getByLabelText('To'), { target: { value: '100' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
+    expect(rowHeaders()).toEqual(['Cusco', 'Piura', 'Grand total']);
+    dialog = await open();
+    fireEvent.click(dialog.getByRole('button', { name: 'Clear filter' }));
+    expect(rowHeaders()).toHaveLength(4);
+  });
+
+  it('offers no running total nor other summaries for a count of different values', () => {
+    render(<PivotGrid fields={CITY_FIELDS} dataSource={TICKETS} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Options of Customers' }));
+    const menu = within(screen.getByRole('menu'));
+    expect(menu.queryByText('Running total')).toBeNull();
+    expect(menu.queryByText('Summarize by')).toBeNull();
+    expect(menu.getByRole('menuitemradio', { name: '% of grand total' })).toBeTruthy();
+  });
+});
+
 describe('column widths', () => {
   const widthOf = (name: string) =>
     (screen.getByRole('columnheader', { name }) as HTMLElement).style.width;

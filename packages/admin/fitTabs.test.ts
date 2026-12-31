@@ -22,4 +22,9 @@ describe('fitTabs', () => {
   it('shows the active tab alone when the bar has room for nothing else', () => {
     expect(fitTabs([100, 100, 100], 120, 70, 2)).toEqual([2]);
   });
+
+  // It used to add up to NaN, show every tab and hand back an index with no tab behind it.
+  it('treats an active index that names no tab as no active tab', () => {
+    expect(fitTabs([100, 100, 100, 100], 320, 70, 9)).toEqual([0, 1]);
+  });
 });

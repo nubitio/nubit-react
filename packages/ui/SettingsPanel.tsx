@@ -1,4 +1,3 @@
-import React from 'react';
 import { useUiStrings } from './UiStrings';
 import { useDensity } from './theme/DensityProvider';
 import { useAccentColor } from './theme/useAccentColor';

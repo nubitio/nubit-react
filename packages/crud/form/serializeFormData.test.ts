@@ -74,8 +74,8 @@ describe('serializeDetailRows — numeric fields', () => {
       false,
     );
 
-    expect('netAmount' in rows[0]).toBe(false);
-    expect(rows[1].netAmount).toBe('12.50');
+    expect('netAmount' in rows[0]!).toBe(false);
+    expect(rows[1]!.netAmount).toBe('12.50');
   });
 });
 

@@ -1,4 +1,3 @@
-import React from 'react';
 import type { Field } from '../field/Field';
 import { getColumnWidth } from './gridLayoutUtils';
 

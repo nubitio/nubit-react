@@ -53,7 +53,7 @@ describe('useSpreadsheetImport', () => {
 
     expect(result.current.state.status).toBe('reviewing');
 
-    const [url, body] = postMock.mock.calls[0];
+    const [url, body] = postMock.mock.calls[0]!;
     expect(url).toBe('/api/imports/products');
     expect(body).toBeInstanceOf(FormData);
     expect((body as FormData).get('numberFormat')).toBe('auto');
@@ -68,7 +68,7 @@ describe('useSpreadsheetImport', () => {
       await result.current.analyze(file(), 'comma');
     });
 
-    expect((postMock.mock.calls[0][1] as FormData).get('numberFormat')).toBe('comma');
+    expect((postMock.mock.calls[0]![1] as FormData).get('numberFormat')).toBe('comma');
   });
 
   /**

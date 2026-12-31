@@ -42,7 +42,7 @@ export function parseQuotaError(error: unknown): ParsedQuotaError | null {
   }
 
   return {
-    resource: match[1],
+    resource: match[1] ?? 'unknown',
     current: Number(match[2]),
     limit: Number(match[3]),
     message: detail,

@@ -28,8 +28,8 @@ describe('buildTreeListModel', () => {
     );
 
     expect(tree.map((node) => node.id)).toEqual([1]);
-    expect(tree[0].children.map((node) => node.id)).toEqual([3, 2]);
-    expect(tree[0].children[0].depth).toBe(1);
+    expect(tree[0]!.children.map((node) => node.id)).toEqual([3, 2]);
+    expect(tree[0]!.children[0]!.depth).toBe(1);
   });
 
   it('normalizes nested children', () => {
@@ -39,7 +39,7 @@ describe('buildTreeListModel', () => {
     );
 
     expect(flattenVisibleTree(tree, new Set([1, 2])).map((node) => node.id)).toEqual([1, 2, 3]);
-    expect(getDescendantIds(tree[0])).toEqual([2, 3]);
+    expect(getDescendantIds(tree[0]!)).toEqual([2, 3]);
   });
 
   it('rejects duplicate ids and missing parents', () => {

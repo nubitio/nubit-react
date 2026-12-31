@@ -49,8 +49,8 @@ describe('editability', () => {
     const fields = [field('price', { editable: ['ROLE_FINANCE'] })];
     const [result] = run(fields, ['ROLE_SALES']);
 
-    expect(result.name).toBe('price');
-    expect(result.disabledWhen?.({} as never)).toBe(true);
+    expect(result!.name).toBe('price');
+    expect(result!.disabledWhen?.({} as never)).toBe(true);
   });
 
   it('supersedes a data-driven disabledWhen instead of merging with it', () => {
@@ -62,7 +62,7 @@ describe('editability', () => {
     };
     const [result] = run([permissive], ['ROLE_SALES']);
 
-    expect(result.disabledWhen?.({} as never)).toBe(true);
+    expect(result!.disabledWhen?.({} as never)).toBe(true);
   });
 
   it('leaves the field alone when the user holds the editing role', () => {
@@ -98,6 +98,6 @@ describe('what this hook does not do', () => {
     const result = run(fields, ['ROLE_SALES']);
 
     expect(result).toEqual([]);
-    expect(fields[0].permissions).toEqual({ visible: ['ROLE_FINANCE'] });
+    expect(fields[0]!.permissions).toEqual({ visible: ['ROLE_FINANCE'] });
   });
 });

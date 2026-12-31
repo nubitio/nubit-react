@@ -429,7 +429,7 @@ const CrudPageInner = <T extends DataRecord = DataRecord>({
     if (initialRecordId != null) {
       if (viewMode.mode !== 'page') {
         routingActionsRef.current.openEditDialog({ id: initialRecordId });
-        return;
+        return undefined;
       }
       let active = true;
       const controller = new AbortController();
@@ -480,13 +480,14 @@ const CrudPageInner = <T extends DataRecord = DataRecord>({
       if (viewMode.mode === 'page' && !permissions.canAdd) {
         routingActionsRef.current.resetDialogOperation();
         setRouteError({ status: 403 });
-        return;
+        return undefined;
       }
       routingActionsRef.current.openAddDialog(null);
-      return;
+      return undefined;
     }
 
     routingActionsRef.current.resetDialogOperation();
+    return undefined;
   }, [
     initialIsNew,
     initialRecordId,

@@ -33,28 +33,28 @@ describe('URL joining', () => {
     fetchMock.mockResolvedValueOnce(makeResponse(200, { ok: true }));
     const client = createCoreHttpClient({ baseUrl: 'https://api.example.com/api/' });
     await client.get('products');
-    expect(fetchMock.mock.calls[0][0]).toBe('https://api.example.com/api/products');
+    expect(fetchMock.mock.calls[0]![0]).toBe('https://api.example.com/api/products');
   });
 
   it('passes through absolute URLs unchanged', async () => {
     fetchMock.mockResolvedValueOnce(makeResponse(200, {}));
     const client = createCoreHttpClient({ baseUrl: 'https://api.example.com/api/' });
     await client.get('https://other.example.com/data');
-    expect(fetchMock.mock.calls[0][0]).toBe('https://other.example.com/data');
+    expect(fetchMock.mock.calls[0]![0]).toBe('https://other.example.com/data');
   });
 
   it('passes through root-relative URLs unchanged', async () => {
     fetchMock.mockResolvedValueOnce(makeResponse(200, {}));
     const client = createCoreHttpClient({ baseUrl: 'https://api.example.com/api/' });
     await client.get('/absolute-path');
-    expect(fetchMock.mock.calls[0][0]).toBe('/absolute-path');
+    expect(fetchMock.mock.calls[0]![0]).toBe('/absolute-path');
   });
 
   it('avoids double slashes when base has trailing slash', async () => {
     fetchMock.mockResolvedValueOnce(makeResponse(200, {}));
     const client = createCoreHttpClient({ baseUrl: 'https://example.com/api/' });
     await client.get('items');
-    expect(fetchMock.mock.calls[0][0]).toBe('https://example.com/api/items');
+    expect(fetchMock.mock.calls[0]![0]).toBe('https://example.com/api/items');
   });
 });
 
@@ -65,7 +65,7 @@ describe('query param serialization', () => {
     fetchMock.mockResolvedValueOnce(makeResponse(200, {}));
     const client = createCoreHttpClient({ baseUrl: '/api/' });
     await client.get('items', { params: { page: 1, name: 'foo' } });
-    const url = fetchMock.mock.calls[0][0] as string;
+    const url = fetchMock.mock.calls[0]![0] as string;
     expect(url).toContain('page=1');
     expect(url).toContain('name=foo');
   });
@@ -74,7 +74,7 @@ describe('query param serialization', () => {
     fetchMock.mockResolvedValueOnce(makeResponse(200, {}));
     const client = createCoreHttpClient({ baseUrl: '/api/' });
     await client.get('items', { params: { ids: [1, 2, 3] } });
-    const url = fetchMock.mock.calls[0][0] as string;
+    const url = fetchMock.mock.calls[0]![0] as string;
     expect(url).toContain('ids%5B0%5D=1');
     expect(url).toContain('ids%5B1%5D=2');
     expect(url).toContain('ids%5B2%5D=3');
@@ -84,7 +84,7 @@ describe('query param serialization', () => {
     fetchMock.mockResolvedValueOnce(makeResponse(200, {}));
     const client = createCoreHttpClient({ baseUrl: '/api/' });
     await client.get('items', { params: { filter: { status: 'active' } } });
-    const url = fetchMock.mock.calls[0][0] as string;
+    const url = fetchMock.mock.calls[0]![0] as string;
     expect(url).toContain('filter%5Bstatus%5D=active');
   });
 
@@ -92,7 +92,7 @@ describe('query param serialization', () => {
     fetchMock.mockResolvedValueOnce(makeResponse(200, {}));
     const client = createCoreHttpClient({ baseUrl: '/api/' });
     await client.get('items', { params: { a: null, b: undefined, c: 'keep' } });
-    const url = fetchMock.mock.calls[0][0] as string;
+    const url = fetchMock.mock.calls[0]![0] as string;
     expect(url).not.toContain('a=');
     expect(url).not.toContain('b=');
     expect(url).toContain('c=keep');
@@ -102,7 +102,7 @@ describe('query param serialization', () => {
     fetchMock.mockResolvedValueOnce(makeResponse(200, {}));
     const client = createCoreHttpClient({ baseUrl: '/api/' });
     await client.get('items?existing=1', { params: { extra: '2' } });
-    const url = fetchMock.mock.calls[0][0] as string;
+    const url = fetchMock.mock.calls[0]![0] as string;
     expect(url).toContain('existing=1&extra=2');
   });
 });
@@ -130,7 +130,7 @@ describe('response handling', () => {
     fetchMock.mockResolvedValueOnce(makeResponse(201, { id: 2 }));
     const client = createCoreHttpClient({ baseUrl: '/api/' });
     await client.post('items', { name: 'New' });
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect((init.headers as Record<string, string>)['Content-Type']).toBe('application/json');
     expect(init.body).toBe(JSON.stringify({ name: 'New' }));
   });
@@ -139,7 +139,7 @@ describe('response handling', () => {
     fetchMock.mockResolvedValueOnce(makeResponse(200, {}));
     const client = createCoreHttpClient({ baseUrl: '/api/' });
     await client.patch('items/1', { name: 'Updated' });
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect((init.headers as Record<string, string>)['Content-Type']).toBe(
       'application/merge-patch+json',
     );
@@ -149,7 +149,7 @@ describe('response handling', () => {
     fetchMock.mockResolvedValueOnce(makeResponse(200, {}));
     const client = createCoreHttpClient({ baseUrl: '/api/' });
     await client.post('upload', new FormData());
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect((init.headers as Record<string, string>)['Content-Type']).toBeUndefined();
   });
 });
@@ -283,7 +283,7 @@ describe('getAuthHeaders', () => {
       getAuthHeaders: () => ({ Authorization: 'Bearer token-123' }),
     });
     await client.get('items');
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer token-123');
   });
 
@@ -297,7 +297,7 @@ describe('getAuthHeaders', () => {
       },
     });
     await client.get('items');
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer async-token');
   });
 
@@ -311,10 +311,10 @@ describe('getAuthHeaders', () => {
     await client.get('items');
     token = 'token-2';
     await client.get('items');
-    expect((fetchMock.mock.calls[0][1] as RequestInit).headers).toMatchObject({
+    expect((fetchMock.mock.calls[0]![1] as RequestInit).headers).toMatchObject({
       Authorization: 'token-1',
     });
-    expect((fetchMock.mock.calls[1][1] as RequestInit).headers).toMatchObject({
+    expect((fetchMock.mock.calls[1]![1] as RequestInit).headers).toMatchObject({
       Authorization: 'token-2',
     });
   });
@@ -323,7 +323,7 @@ describe('getAuthHeaders', () => {
     fetchMock.mockResolvedValueOnce(makeResponse(200, {}));
     const client = createCoreHttpClient({ baseUrl: '/api/' });
     await client.get('items');
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
   });
 
@@ -353,7 +353,7 @@ describe('getCsrfToken', () => {
     fetchMock.mockResolvedValueOnce(makeResponse(201, {}));
     const client = createCoreHttpClient({ baseUrl: '/api/', getCsrfToken: () => 'csrf-abc' });
     await client.post('items', { name: 'New' });
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect((init.headers as Record<string, string>)['X-CSRF-Token']).toBe('csrf-abc');
   });
 
@@ -376,7 +376,7 @@ describe('getCsrfToken', () => {
     const client = createCoreHttpClient({ baseUrl: '/api/', getCsrfToken });
     await client.get('items');
     expect(getCsrfToken).not.toHaveBeenCalled();
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect((init.headers as Record<string, string>)['X-CSRF-Token']).toBeUndefined();
   });
 
@@ -384,7 +384,7 @@ describe('getCsrfToken', () => {
     fetchMock.mockResolvedValueOnce(makeResponse(201, {}));
     const client = createCoreHttpClient({ baseUrl: '/api/', getCsrfToken: () => undefined });
     await client.post('items', {});
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect((init.headers as Record<string, string>)['X-CSRF-Token']).toBeUndefined();
   });
 
@@ -396,7 +396,7 @@ describe('getCsrfToken', () => {
       csrfHeaderName: 'X-Custom-Csrf',
     });
     await client.post('items', {});
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect((init.headers as Record<string, string>)['X-Custom-Csrf']).toBe('csrf-abc');
     expect((init.headers as Record<string, string>)['X-CSRF-Token']).toBeUndefined();
   });
@@ -409,7 +409,7 @@ describe('correlation id', () => {
     fetchMock.mockResolvedValueOnce(makeResponse(200, {}));
     const client = createCoreHttpClient({ baseUrl: '/api/' });
     const result = await client.get('items');
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect((init.headers as Record<string, string>)['X-Request-Id']).toBeUndefined();
     expect(result.correlationId).toBeUndefined();
   });
@@ -422,7 +422,7 @@ describe('correlation id', () => {
       getCorrelationId: () => 'fixed-id',
     });
     const result = await client.get('items');
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect((init.headers as Record<string, string>)['X-Request-Id']).toBe('fixed-id');
     expect(result.correlationId).toBe('fixed-id');
   });
@@ -436,7 +436,7 @@ describe('correlation id', () => {
       getCorrelationId: () => 'fixed-id',
     });
     await client.get('items');
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect((init.headers as Record<string, string>).Traceparent).toBe('fixed-id');
   });
 
@@ -448,7 +448,7 @@ describe('correlation id', () => {
       getCorrelationId: () => 'fixed-id',
     });
     const result = await client.get('https://other.example.com/data');
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
     expect((init.headers as Record<string, string>)['X-Request-Id']).toBeUndefined();
     expect(result.correlationId).toBeUndefined();
   });
@@ -490,10 +490,10 @@ describe('correlation id', () => {
     const result = await client.get<{ id: number }>('items/1');
     // First call (401) and retry both carried the id generated for the first attempt.
     const [firstCallInit, , retryCallInit] = fetchMock.mock.calls.map((c) => c[1] as RequestInit);
-    expect((firstCallInit.headers as Record<string, string>)['X-Request-Id']).toBe(
+    expect((firstCallInit!.headers as Record<string, string>)['X-Request-Id']).toBe(
       'first-attempt-id',
     );
-    expect((retryCallInit.headers as Record<string, string>)['X-Request-Id']).toBe(
+    expect((retryCallInit!.headers as Record<string, string>)['X-Request-Id']).toBe(
       'first-attempt-id',
     );
     expect(result.correlationId).toBe('first-attempt-id');
@@ -533,7 +533,7 @@ describe('header precedence', () => {
       getCorrelationId: () => 'default-id',
     });
     await client.post('items', {}, { headers: { Authorization: 'Bearer override' } });
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
     const headers = init.headers as Record<string, string>;
     expect(headers.Authorization).toBe('Bearer override');
     expect(headers['X-CSRF-Token']).toBe('default-csrf');

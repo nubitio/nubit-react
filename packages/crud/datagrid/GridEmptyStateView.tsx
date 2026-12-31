@@ -1,4 +1,3 @@
-import React from 'react';
 import { Button, EmptyState } from '@nubitio/ui';
 import { useCoreTranslation } from '@nubitio/core';
 import type { ResourceEmptyState } from '../crud/ResourceConfig';

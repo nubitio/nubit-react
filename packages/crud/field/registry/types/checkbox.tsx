@@ -1,4 +1,3 @@
-import React from 'react';
 import type { FieldTypeModule } from '../FieldTypeModule';
 import { EQUALITY_OPERATORS, getPrimitiveDisplay, KEEP } from '../shared';
 import { BooleanFilterCellRender, buildBooleanFilterTerms } from './booleanFilter';

@@ -72,9 +72,10 @@ export function SectionHeaderTabs({ label, items, activePath }: AdminSectionTabs
       data-testid="admin-section-tabs"
       ref={nav}
     >
-      {shown.map((index) => (
-        <SectionTab key={items[index].path} tab={items[index]} active={index === activeIndex} />
-      ))}
+      {shown.map((index) => {
+        const tab = items[index];
+        return tab ? <SectionTab key={tab.path} tab={tab} active={index === activeIndex} /> : null;
+      })}
       {hidden.length > 0 && (
         <ContextMenu
           align="left"

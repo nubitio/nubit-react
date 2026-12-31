@@ -19,8 +19,10 @@ export function parseLinkHeader(header: string): ParsedLink[] {
   for (const segment of header.split(/,(?=\s*<)/)) {
     const urlMatch = segment.match(/<([^>]+)>/);
     const relMatch = segment.match(/rel=(?:"([^"]+)"|([^;\s,]+))/i);
-    if (urlMatch && relMatch) {
-      links.push({ url: urlMatch[1], rel: (relMatch[1] ?? relMatch[2]).trim() });
+    const url = urlMatch?.[1];
+    const rel = relMatch?.[1] ?? relMatch?.[2];
+    if (url !== undefined && rel !== undefined) {
+      links.push({ url, rel: rel.trim() });
     }
   }
 

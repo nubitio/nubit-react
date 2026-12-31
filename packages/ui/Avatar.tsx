@@ -55,7 +55,7 @@ export function getAvatarInitials(owner = ''): string {
   if (!normalized) return 'NA';
   const words = normalized.split(/\s+/);
   if (words.length >= 2) {
-    return `${words[0][0]}${words[1][0]}`.toUpperCase();
+    return `${words[0]?.[0] ?? ''}${words[1]?.[0] ?? ''}`.toUpperCase();
   }
   return normalized.slice(0, 2).toUpperCase();
 }
@@ -65,7 +65,7 @@ export function getAvatarHue(owner = ''): number {
   for (let i = 0; i < owner.length; i++) {
     hash = (hash * 31 + owner.charCodeAt(i)) & 0xfffffff;
   }
-  return AVATAR_HUES[Math.abs(hash) % AVATAR_HUES.length];
+  return AVATAR_HUES[Math.abs(hash) % AVATAR_HUES.length] ?? AVATAR_HUES[0];
 }
 
 export const Avatar = ({

@@ -8,7 +8,7 @@ export interface EjectFieldsResult {
 }
 
 function normalizeUrl(url: string): string {
-  const base = url.split('?')[0];
+  const base = url.split('?')[0] ?? url;
   return base.startsWith('/') ? base.slice(1) : base;
 }
 

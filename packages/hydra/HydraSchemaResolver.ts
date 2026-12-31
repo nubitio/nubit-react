@@ -10,7 +10,7 @@ import type { ApiDoc, HydraResourceSchema } from './types';
  * 'api/categories', '/api/categories', and '/api/categories?foo=bar' are treated as equal.
  */
 function normalizeUrl(url: string): string {
-  const base = url.split('?')[0];
+  const base = url.split('?')[0] ?? url;
   return base.startsWith('/') ? base.slice(1) : base;
 }
 

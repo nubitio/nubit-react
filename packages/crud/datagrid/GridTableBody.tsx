@@ -171,10 +171,12 @@ function GridTableRow({
               ?.querySelectorAll<HTMLTableRowElement>('tr.nb-datagrid__row');
             if (!allRows) return;
             const idx = Array.from(allRows).indexOf(event.currentTarget);
-            const next = allRows[event.key === 'ArrowUp' ? idx - 1 : idx + 1];
+            const target = event.key === 'ArrowUp' ? idx - 1 : idx + 1;
+            const next = allRows[target];
+            const nextRow = rows[target];
             if (next) {
               next.focus();
-              selectRow(rows[event.key === 'ArrowUp' ? idx - 1 : idx + 1]);
+              if (nextRow) selectRow(nextRow);
             }
           }
         }}

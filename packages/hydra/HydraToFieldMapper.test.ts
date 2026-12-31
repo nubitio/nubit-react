@@ -398,10 +398,10 @@ describe('days and instants', () => {
         ]),
       ).filter((field) => !field.isIdentity);
 
-      expect(validUntil.type).toBe(FieldType.DATE);
-      expect(validUntil.defaultValue).toBeUndefined();
-      expect(issuedOn.type).toBe(FieldType.DATE);
-      expect(issuedOn.defaultValue).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(validUntil!.type).toBe(FieldType.DATE);
+      expect(validUntil!.defaultValue).toBeUndefined();
+      expect(issuedOn!.type).toBe(FieldType.DATE);
+      expect(issuedOn!.defaultValue).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     },
   );
 

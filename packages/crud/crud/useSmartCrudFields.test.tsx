@@ -21,9 +21,9 @@ describe('useSmartCrudFields', () => {
       wrapper: createWrapper(),
     });
 
-    expect(result.current.processedFields[0].visible).toBe(true);
-    expect(result.current.processedFields[0].hidden).toBe(false);
-    expect(result.current.processedFields[0].visibleOnForm).toBe(false);
+    expect(result.current.processedFields[0]!.visible).toBe(true);
+    expect(result.current.processedFields[0]!.hidden).toBe(false);
+    expect(result.current.processedFields[0]!.visibleOnForm).toBe(false);
   });
 
   it('keeps grid columns visible while hiding fields from active forms', () => {
@@ -33,8 +33,8 @@ describe('useSmartCrudFields', () => {
       wrapper: createWrapper(),
     });
 
-    expect(result.current.gridFields[0].hidden).toBe(false);
-    expect(result.current.processedFields[0].hidden).toBe(false);
-    expect(result.current.processedFields[0].visibleOnForm).toBe(false);
+    expect(result.current.gridFields[0]!.hidden).toBe(false);
+    expect(result.current.processedFields[0]!.hidden).toBe(false);
+    expect(result.current.processedFields[0]!.visibleOnForm).toBe(false);
   });
 });

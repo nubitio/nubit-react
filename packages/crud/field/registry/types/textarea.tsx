@@ -1,4 +1,3 @@
-import React from 'react';
 import type { FieldTypeModule } from '../FieldTypeModule';
 import { inputValue } from '../../../form/fieldOptionSource';
 import {

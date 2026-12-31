@@ -134,6 +134,7 @@ export function formatSummaryValue(value: unknown, item: SummaryItem): string {
 /** Picks the smallest or largest amount, comparing exactly rather than as text. */
 function extremeMoney(values: MoneyValue[], direction: 1 | -1): MoneyValue | null {
   const first = values[0];
+  if (first === undefined) return null;
   if (values.some((value) => value.currency !== first.currency || value.scale !== first.scale)) {
     return null;
   }

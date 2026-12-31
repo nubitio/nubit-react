@@ -31,7 +31,7 @@ const themeModes: ThemeMode[] = ['light', 'dark', 'auto'];
 const themeValues: Theme[] = ['light', 'dark'];
 
 function getNextThemeMode(mode: ThemeMode): ThemeMode {
-  return themeModes[(themeModes.indexOf(mode) + 1) % themeModes.length];
+  return themeModes[(themeModes.indexOf(mode) + 1) % themeModes.length] ?? 'light';
 }
 
 function getSystemTheme(): Theme {

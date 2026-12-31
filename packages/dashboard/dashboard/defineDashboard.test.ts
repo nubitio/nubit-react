@@ -10,7 +10,7 @@ describe('defineDashboard', () => {
     });
     expect(config.id).toBe('dashboard');
     expect(config.title).toBe('Overview');
-    expect(config.sections[0].widgets[0].type).toBe('stat');
+    expect(config.sections[0]!.widgets[0]!.type).toBe('stat');
   });
 
   it('caches identical definitions', () => {

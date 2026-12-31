@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { CoreHttpClient, DataRecord } from '@nubitio/core';
 import type { Field } from '../field/Field';
 import type {

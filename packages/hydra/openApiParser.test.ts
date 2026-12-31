@@ -189,33 +189,33 @@ describe('parseHydraDoc', () => {
 
   it('derives the API URL from the Entrypoint property', () => {
     const result = parseHydraDoc(minimalDoc);
-    expect(result['Product'].apiUrl).toBe('/api/products');
+    expect(result['Product']!.apiUrl).toBe('/api/products');
   });
 
   it('parses readable properties as fields', () => {
     const result = parseHydraDoc(minimalDoc);
-    const fieldNames = result['Product'].fields.map((f) => f.name);
+    const fieldNames = result['Product']!.fields.map((f) => f.name);
     expect(fieldNames).toContain('name');
     expect(fieldNames).toContain('price');
   });
 
   it('skips non-readable (write-only) properties', () => {
     const result = parseHydraDoc(minimalDoc);
-    const fieldNames = result['Product'].fields.map((f) => f.name);
+    const fieldNames = result['Product']!.fields.map((f) => f.name);
     expect(fieldNames).not.toContain('internalCode');
   });
 
   it('marks required fields correctly', () => {
     const result = parseHydraDoc(minimalDoc);
-    const nameField = result['Product'].fields.find((f) => f.name === 'name');
-    const priceField = result['Product'].fields.find((f) => f.name === 'price');
+    const nameField = result['Product']!.fields.find((f) => f.name === 'name');
+    const priceField = result['Product']!.fields.find((f) => f.name === 'price');
     expect(nameField?.required).toBe(true);
     expect(priceField?.required).toBe(false);
   });
 
   it('stores the translated title from the SupportedProperty wrapper', () => {
     const result = parseHydraDoc(minimalDoc);
-    const nameField = result['Product'].fields.find((f) => f.name === 'name');
+    const nameField = result['Product']!.fields.find((f) => f.name === 'name');
     expect(nameField?.['hydra:title']).toBe('Nombre');
   });
 
@@ -279,9 +279,9 @@ describe('parseHydraDoc', () => {
       ],
     };
     const result = parseHydraDoc(doc);
-    expect(result['Category'].supportedOperations).toContain('GET');
-    expect(result['Category'].supportedOperations).toContain('POST');
-    expect(result['Category'].supportedOperations).toContain('DELETE');
+    expect(result['Category']!.supportedOperations).toContain('GET');
+    expect(result['Category']!.supportedOperations).toContain('POST');
+    expect(result['Category']!.supportedOperations).toContain('DELETE');
   });
 
   it('extracts hydra:search mappings from a class', () => {
@@ -326,9 +326,9 @@ describe('parseHydraDoc', () => {
       ],
     };
     const result = parseHydraDoc(doc);
-    expect(result['Item'].searchMappings).toHaveLength(2);
-    expect(result['Item'].searchMappings?.[0].property).toBe('name');
-    expect(result['Item'].searchMappings?.[1].variable).toBe('status');
+    expect(result['Item']!.searchMappings).toHaveLength(2);
+    expect(result['Item']!.searchMappings?.[0]!.property).toBe('name');
+    expect(result['Item']!.searchMappings?.[1]!.variable).toBe('status');
   });
 });
 
@@ -376,26 +376,26 @@ describe('parseHydraDoc with entrypoint hrefs', () => {
     const result = parseHydraDoc(docWith('SalesDocumentLine', 'salesDocumentLine'), {
       salesDocumentLine: '/api/sales_document_lines',
     });
-    expect(result['SalesDocumentLine'].apiUrl).toBe('/api/sales_document_lines');
+    expect(result['SalesDocumentLine']!.apiUrl).toBe('/api/sales_document_lines');
   });
 
   it('resolves irregular plurals the heuristic cannot guess', () => {
     const result = parseHydraDoc(docWith('DocumentSeries', 'documentSeries'), {
       documentSeries: '/api/document-series',
     });
-    expect(result['DocumentSeries'].apiUrl).toBe('/api/document-series');
+    expect(result['DocumentSeries']!.apiUrl).toBe('/api/document-series');
   });
 
   it('falls back to the heuristic when the property has no href', () => {
     const result = parseHydraDoc(docWith('Product', 'product'), {
       somethingElse: '/api/something-else',
     });
-    expect(result['Product'].apiUrl).toBe('/api/products');
+    expect(result['Product']!.apiUrl).toBe('/api/products');
   });
 
   it('falls back to the heuristic when hrefs are undefined', () => {
     const result = parseHydraDoc(docWith('Product', 'product'), undefined);
-    expect(result['Product'].apiUrl).toBe('/api/products');
+    expect(result['Product']!.apiUrl).toBe('/api/products');
   });
 });
 
@@ -419,7 +419,7 @@ describe('parseHydraDoc x-crud-layout', () => {
       ],
     };
     const result = parseHydraDoc(doc);
-    expect(result['Thing'].formLayout).toEqual({
+    expect(result['Thing']!.formLayout).toEqual({
       type: 'sections',
       sections: [{ label: 'Main', fields: ['a', 'b'], collapsible: true }],
     });
@@ -478,7 +478,7 @@ describe('entrypoint collections typed by memberAssertion', () => {
   } as unknown as HydraApiDoc;
 
   it('reads the member class instead of hydra:Collection', () => {
-    expect(entrypointTargetClass(doc.supportedClass[0].supportedProperty?.[0].property)).toBe(
+    expect(entrypointTargetClass(doc.supportedClass[0]!.supportedProperty?.[0]!.property)).toBe(
       '#Category',
     );
   });
@@ -491,10 +491,10 @@ describe('entrypoint collections typed by memberAssertion', () => {
 
   it('keeps each resource its own collection operations', () => {
     const result = parseHydraDoc(doc);
-    expect(result['Category'].supportedOperations).toEqual(
+    expect(result['Category']!.supportedOperations).toEqual(
       expect.arrayContaining(['GET', 'POST', 'PATCH']),
     );
-    expect(result['PriceList'].supportedOperations).not.toContain('POST');
+    expect(result['PriceList']!.supportedOperations).not.toContain('POST');
   });
 });
 
@@ -561,7 +561,7 @@ describe('parseHydraDoc relation cardinality', () => {
   };
 
   const field = (name: string) =>
-    parseHydraDoc(doc)['SubscriptionOfferPrice'].fields.find((f) => f.name === name);
+    parseHydraDoc(doc)['SubscriptionOfferPrice']!.fields.find((f) => f.name === name);
 
   it('keeps a Link with owl:maxCardinality 1 a single reference', () => {
     expect(field('product')?.isCollection).toBe(false);

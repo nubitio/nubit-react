@@ -1,4 +1,3 @@
-import React from 'react';
 import { Button, EmptyState } from '@nubitio/ui';
 import { useNotifications, type UseNotificationsOptions } from './useNotifications';
 import './NotificationPanel.scss';

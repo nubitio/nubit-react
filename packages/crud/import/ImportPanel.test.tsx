@@ -10,7 +10,6 @@
  * These tests drive the panel through a fake HTTP client, which is the same
  * seam the real one talks to.
  */
-import React from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import i18next from 'i18next';
@@ -119,7 +118,7 @@ describe('before a file is analysed', () => {
     chooseFile(container);
 
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
-    const [url, body] = post.mock.calls[0];
+    const [url, body] = post.mock.calls[0]!;
     expect(url).toBe('/api/imports');
     expect((body as FormData).get('numberFormat')).toBe('comma');
     expect((body as FormData).get('file')).toBeInstanceOf(File);
@@ -156,7 +155,7 @@ describe('after a clean analysis', () => {
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
     // The confirm is addressed to the session the user reviewed — not to a
     // fresh upload, which would apply a file nobody looked at.
-    expect(post.mock.calls[1][0]).toBe('/api/imports/imp_1/confirm');
+    expect(post.mock.calls[1]![0]).toBe('/api/imports/imp_1/confirm');
     await waitFor(() => expect(onApplied).toHaveBeenCalledTimes(1));
   });
 });

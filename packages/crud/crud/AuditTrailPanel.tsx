@@ -77,7 +77,9 @@ function DefaultEntryContent({
   return (
     <ul className="nb-audit-trail__changes">
       {changeKeys.map((field) => {
-        const { before, after } = entry.changes[field];
+        const change = entry.changes[field];
+        if (!change) return null;
+        const { before, after } = change;
         return (
           <li key={field} className="nb-audit-trail__change">
             <span className="nb-audit-trail__field">{resolveFieldLabel(field)}</span>

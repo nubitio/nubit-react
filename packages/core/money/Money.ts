@@ -97,9 +97,9 @@ export function formatMinorUnits(minor: bigint, scale: number): string {
  * right.
  */
 export function sumMoney(values: readonly MoneyValue[]): MoneyValue | null {
-  if (values.length === 0) return null;
+  const first = values[0];
+  if (first === undefined) return null;
 
-  const [first] = values;
   let total = 0n;
 
   for (const value of values) {

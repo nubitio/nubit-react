@@ -353,10 +353,10 @@ it('keeps only the latest async field action and clears feedback when its value 
   fireEvent.change(code, { target: { value: 'B' } });
   expect((button as HTMLButtonElement).disabled).toBe(false);
   fireEvent.click(button);
-  await act(async () => completions[1]());
+  await act(async () => completions[1]!());
   expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Name B');
   expect(screen.getByRole('status').textContent).toBe('Found B');
-  await act(async () => completions[0]());
+  await act(async () => completions[0]!());
   expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Name B');
   expect(screen.queryByText('Found A')).toBeNull();
   fireEvent.change(code, { target: { value: 'C' } });

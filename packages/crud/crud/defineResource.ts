@@ -62,7 +62,7 @@ function cacheKey(apiUrl: string, overrides?: DataRecord): string | null {
 function deriveId(apiUrl: string): string {
   const stripped = apiUrl.replace(/\/+$/, '');
   const last = stripped.split('/').pop() ?? stripped;
-  return last.split('?')[0];
+  return last.split('?')[0] ?? last;
 }
 
 /** Zero config — `id` and `title` derived from the URL. */

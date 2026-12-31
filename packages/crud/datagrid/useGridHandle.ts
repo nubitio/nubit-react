@@ -113,6 +113,9 @@ export function useGridHandle(
         ),
       filter: (filterRule: FilterRule | null) => {
         const { filterOperators: currentOps } = handleStateRef.current;
+        const ruleField = filterRule
+          ? (fields.find((f) => f.name === filterRule.field) ?? fields[0])
+          : undefined;
         const nextFilters = filterRule
           ? { [filterRule.field]: String(filterRule.value ?? '') }
           : {};
@@ -120,10 +123,7 @@ export function useGridHandle(
           ? {
               ...currentOps,
               [filterRule.field]:
-                filterRule.operator ||
-                getDefaultFilterOperator(
-                  fields.find((f) => f.name === filterRule.field) ?? fields[0],
-                ),
+                filterRule.operator || (ruleField ? getDefaultFilterOperator(ruleField) : '='),
             }
           : computeDefaultOperators(fields);
         replaceFilters(nextFilters, nextOperators);

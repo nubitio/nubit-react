@@ -1,4 +1,3 @@
-import React from 'react';
 import type { FieldTypeModule } from '../FieldTypeModule';
 import { FileUploadField, isUploadableFileField } from '../../../form/FileUploadField';
 import {

@@ -261,7 +261,8 @@ function PivotFieldChip<Row>({ controller, field, drag, actions, flags }: ChipPr
           aria-pressed={filtered}
           onClick={() => actions.openFilter(field)}
         >
-          <i className={`ph${filtered ? '-fill' : ''} ph-funnel`} aria-hidden="true" />
+          {/* The filled weight is a font of its own that apps do not load: the color says it is on. */}
+          <i className="ph ph-funnel" aria-hidden="true" />
         </button>
       ) : null}
       <button

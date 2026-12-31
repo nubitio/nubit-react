@@ -26,10 +26,10 @@ export default defineConfig({
       // covers permits one silently. Raise these when coverage rises; never
       // lower them to make a red build green.
       thresholds: {
-        statements: 68,
-        branches: 61,
-        functions: 64,
-        lines: 70,
+        statements: 71,
+        branches: 64,
+        functions: 66,
+        lines: 73,
       },
     },
     alias: {

@@ -322,3 +322,60 @@ describe('validateResolvedFieldNames', () => {
     expect(issues).toHaveLength(1);
   });
 });
+
+// The contract is written by hand in each application. Whatever is wrong with it has to come back as
+// an issue that names the place: a TypeError from inside the validator says nothing about the contract.
+describe('validateFieldContract — a contract that is not what its type says', () => {
+  it('names a directive of a kind it does not know', () => {
+    expect(
+      issuesFrom(() => validateFieldContract(hydra([{ kind: 'paint', key: 'name' }]))),
+    ).toEqual([
+      "Directive #1 has unknown kind 'paint'. Allowed kinds: override, remove, prepend, append.",
+    ]);
+  });
+
+  it('names a directive that is not an object', () => {
+    expect(issuesFrom(() => validateFieldContract(hydra([null, 'remove'])))).toEqual([
+      'Directive #1 must be an object.',
+      'Directive #2 must be an object.',
+    ]);
+  });
+
+  it('reports an override without a patch and a directive without its key', () => {
+    const issues = issuesFrom(() =>
+      validateFieldContract(hydra([{ kind: 'override', key: 'name' }, { kind: 'remove' }])),
+    );
+
+    expect(issues).toContain("Override 'name' patch must be an object.");
+    expect(issues).toContain('Directive #2 must reference a non-empty field key.');
+  });
+
+  it('reports a synthetic directive without a field', () => {
+    const issues = issuesFrom(() => validateFieldContract(hydra([{ kind: 'append' }])));
+
+    expect(issues).toContain("Synthetic field '#1' must be an object.");
+    expect(issues).toContain('Directive #1 must define a non-empty synthetic field name.');
+  });
+
+  it('reports a manual field that is not an object or has no name', () => {
+    expect(issuesFrom(() => validateFieldContract(manual([null, { label: 'Total' }])))).toEqual([
+      'Manual field #1 must be an object.',
+      'Manual field #2 must define a non-empty name.',
+    ]);
+  });
+
+  it('reports a contract without its list', () => {
+    expect(
+      issuesFrom(() => validateFieldContract({ source: 'hydra', strategy: 'augment' } as never)),
+    ).toEqual(['Hydra contract must list its directives.']);
+    expect(
+      issuesFrom(() => validateFieldContract({ source: 'manual', strategy: 'replace' } as never)),
+    ).toEqual(['Manual contract must list its fields.']);
+  });
+
+  it('reports a source it does not know', () => {
+    expect(
+      issuesFrom(() => validateFieldContract({ source: 'rest', strategy: 'replace' } as never)),
+    ).toEqual(["Contract has unknown source 'rest'. Allowed sources: hydra, manual."]);
+  });
+});

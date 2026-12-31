@@ -79,12 +79,14 @@ export const HydraAdapter: BackendAdapter = {
   },
 
   parseListResponse(response) {
-    const r = response as Record<string, unknown>;
-    const member = r['hydra:member'];
+    const r = (response ?? {}) as Record<string, unknown>;
+    // API Platform writes `member` and `totalItems` when its `hydra_prefix` option is off, which the
+    // remote data source already reads; without it here a lookup or a detail grid came back empty.
+    const member = r['hydra:member'] ?? r['member'];
     if (Array.isArray(member)) {
       return {
         items: member as DataRecord[],
-        total: Number(r['hydra:totalItems'] ?? member.length),
+        total: Number(r['hydra:totalItems'] ?? r['totalItems'] ?? member.length),
       };
     }
     if (Array.isArray(response))

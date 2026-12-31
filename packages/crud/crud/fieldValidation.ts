@@ -35,6 +35,23 @@ export class SmartCrudFieldContractError extends Error {
   }
 }
 
+const DIRECTIVE_KINDS = ['override', 'remove', 'prepend', 'append'] as const;
+
+/**
+ * The contract is typed, but it is checked precisely because it may not be what its type says: it is
+ * written by hand in each application, often behind a cast. Everything below reads it as unknown data,
+ * so a malformed one is reported as an issue instead of surfacing as a TypeError from this file.
+ */
+function hasKnownKind(directive: unknown): boolean {
+  return (
+    isPlainObject(directive) && (DIRECTIVE_KINDS as readonly unknown[]).includes(directive['kind'])
+  );
+}
+
+function textOf(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
 const CONTRACT_KEYS = ['source', 'strategy'] as const;
 const HYDRA_CONTRACT_KEYS = [...CONTRACT_KEYS, 'directives'] as const;
 const MANUAL_CONTRACT_KEYS = [...CONTRACT_KEYS, 'fields'] as const;
@@ -202,6 +219,16 @@ function collectHydraFieldDirectiveIssues<T extends SmartCrudRecord>(
 ): string[] {
   const owner = `Directive #${index + 1}`;
 
+  if (!isPlainObject(directive)) {
+    return [`${owner} must be an object.`];
+  }
+
+  if (!hasKnownKind(directive)) {
+    return [
+      `${owner} has unknown kind '${String((directive as DataRecord)['kind'])}'. Allowed kinds: ${formatAllowedKeys(DIRECTIVE_KINDS)}.`,
+    ];
+  }
+
   if (directive.kind === 'override') {
     return [
       ...collectUnknownKeyIssues(owner, directive, OVERRIDE_DIRECTIVE_KEYS),
@@ -212,7 +239,7 @@ function collectHydraFieldDirectiveIssues<T extends SmartCrudRecord>(
       ),
       ...collectOperationBehaviorIssues(
         `Override '${normalizeKey(String(directive.key ?? ''))}'`,
-        directive.patch.operation,
+        isPlainObject(directive.patch) ? directive.patch.operation : undefined,
       ),
     ];
   }
@@ -221,7 +248,7 @@ function collectHydraFieldDirectiveIssues<T extends SmartCrudRecord>(
     return collectUnknownKeyIssues(owner, directive, REMOVE_DIRECTIVE_KEYS);
   }
 
-  const fieldName = normalizeKey(directive.field?.name ?? '');
+  const fieldName = normalizeKey(textOf(directive.field?.name));
   return [
     ...collectUnknownKeyIssues(owner, directive, SYNTHETIC_DIRECTIVE_KEYS),
     ...collectUnknownKeyIssues(
@@ -231,13 +258,17 @@ function collectHydraFieldDirectiveIssues<T extends SmartCrudRecord>(
     ),
     ...collectOperationBehaviorIssues(
       `Synthetic field '${fieldName || `#${index + 1}`}'`,
-      directive.field.operation,
+      isPlainObject(directive.field) ? directive.field.operation : undefined,
     ),
   ];
 }
 
 function collectManualFieldIssues(field: SmartCrudManualFieldLike, index: number): string[] {
-  const fieldName = normalizeKey(field.name ?? '');
+  if (!isPlainObject(field)) {
+    return [`Manual field #${index + 1} must be an object.`];
+  }
+
+  const fieldName = normalizeKey(textOf(field.name));
 
   return [
     ...collectUnknownKeyIssues(`Manual field #${index + 1}`, field, MANUAL_FIELD_KEYS),
@@ -263,11 +294,18 @@ export function validateFieldContract<T extends SmartCrudRecord>(
     const targetedKeys = new Map<string, SmartCrudHydraDirectiveLike<T>['kind']>();
     const syntheticNames = new Set<string>();
 
-    contract.directives.forEach((directive, index) => {
+    if (!Array.isArray(contract.directives)) {
+      issues.push('Hydra contract must list its directives.');
+    }
+
+    (Array.isArray(contract.directives) ? contract.directives : []).forEach((directive, index) => {
       issues.push(...collectHydraFieldDirectiveIssues(directive, index));
 
+      // Already reported above; there is nothing more to read from it.
+      if (!hasKnownKind(directive)) return;
+
       if (directive.kind === 'override' || directive.kind === 'remove') {
-        const key = normalizeKey(directive.key);
+        const key = normalizeKey(textOf(directive.key));
 
         if (!key) {
           issues.push(`Directive #${index + 1} must reference a non-empty field key.`);
@@ -286,7 +324,7 @@ export function validateFieldContract<T extends SmartCrudRecord>(
         return;
       }
 
-      const fieldName = normalizeKey(directive.field.name);
+      const fieldName = normalizeKey(textOf(directive.field?.name));
       if (!fieldName) {
         issues.push(`Directive #${index + 1} must define a non-empty synthetic field name.`);
         return;
@@ -309,10 +347,16 @@ export function validateFieldContract<T extends SmartCrudRecord>(
 
     const names = new Set<string>();
 
-    contract.fields.forEach((field, index) => {
+    if (!Array.isArray(contract.fields)) {
+      issues.push('Manual contract must list its fields.');
+    }
+
+    (Array.isArray(contract.fields) ? contract.fields : []).forEach((field, index) => {
       issues.push(...collectManualFieldIssues(field, index));
 
-      const fieldName = normalizeKey(field.name);
+      if (!isPlainObject(field)) return;
+
+      const fieldName = normalizeKey(textOf(field.name));
 
       if (!fieldName) {
         issues.push(`Manual field #${index + 1} must define a non-empty name.`);
@@ -325,6 +369,12 @@ export function validateFieldContract<T extends SmartCrudRecord>(
         names.add(fieldName);
       }
     });
+  }
+
+  if (contract.source !== 'hydra' && contract.source !== 'manual') {
+    issues.push(
+      `Contract has unknown source '${String((contract as DataRecord)['source'])}'. Allowed sources: hydra, manual.`,
+    );
   }
 
   if (issues.length > 0) {

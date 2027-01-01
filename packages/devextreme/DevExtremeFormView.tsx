@@ -395,10 +395,14 @@ export const DevExtremeFormView = forwardRef<FormHandle, FormViewOptions>((optio
             editorType={item.editorType}
             editorOptions={{
               ...item.editorOptions,
+              // A field says `readonly: false` unless told otherwise, so the form being read-only
+              // cannot be the last fallback: it would never be reached, and the explicit `false`
+              // would make the field editable inside a read-only form.
               readOnly:
-                fieldState[item.dataField]?.readonly ??
-                options.fields.find((field) => field.name === item.dataField)?.readonly ??
-                options.editable === false,
+                options.editable === false ||
+                (fieldState[item.dataField]?.readonly ??
+                  options.fields.find((field) => field.name === item.dataField)?.readonly ??
+                  false),
               disabled:
                 fieldState[item.dataField]?.disabled ??
                 options.fields.find((field) => field.name === item.dataField)?.disabled,
@@ -418,10 +422,12 @@ export const DevExtremeFormView = forwardRef<FormHandle, FormViewOptions>((optio
             field={field}
             existingMedia={accessors.getExistingMedia(field.name)}
             disabled={
-              fieldState[field.name]?.disabled ?? field.disabled ?? options.editable === false
+              options.editable === false ||
+              (fieldState[field.name]?.disabled ?? field.disabled ?? false)
             }
             readOnly={
-              fieldState[field.name]?.readonly ?? field.readonly ?? options.editable === false
+              options.editable === false ||
+              (fieldState[field.name]?.readonly ?? field.readonly ?? false)
             }
             invalid={!!errors[field.name]}
             uploadUrl={field.url ?? `${options.url}/upload`}

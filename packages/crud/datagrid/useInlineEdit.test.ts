@@ -1,7 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { numberField, textField } from '../field/FieldBuilders';
+import { HydraAdapter } from '../adapter/HydraAdapter';
+import { entityField, numberField, textField } from '../field/FieldBuilders';
 import { FieldType } from '../field/FieldType';
 import { canEditFieldInline, useInlineEdit, type InlineEditOptions } from './useInlineEdit';
 
@@ -170,11 +171,21 @@ describe('useInlineEdit — which rows are being edited', () => {
 });
 
 describe('useInlineEdit — saving a row', () => {
-  it('sends the edited row to its own address and stops editing it', async () => {
+  it("sends only what a person can edit here, to the row's own address", async () => {
     const onSaveSuccess = vi.fn();
     const { result, patch } = setup({ onSaveSuccess });
 
-    act(() => result.current.startEdit({ id: 7, name: 'A', price: 5, createdBy: 'ana' }));
+    act(() =>
+      result.current.startEdit({
+        '@id': '/api/items/7',
+        id: 7,
+        name: 'A',
+        price: 5,
+        createdBy: 'ana',
+        // Not a column of this grid: it came embedded with the row.
+        warehouse: { '@id': '/api/warehouses/1', name: 'Principal' },
+      }),
+    );
     act(() => result.current.updateDraft(7, 'name', 'B'));
 
     let saved = false;
@@ -185,10 +196,32 @@ describe('useInlineEdit — saving a row', () => {
     expect(saved).toBe(true);
     expect(patch).toHaveBeenCalledTimes(1);
     expect(patch.mock.calls[0]?.[0]).toBe('/api/items/7');
-    expect(patch.mock.calls[0]?.[1]).toMatchObject({ name: 'B', price: 5 });
+    // Identity, the read-only field and the embedded relation stay on the server as they are.
+    expect(patch.mock.calls[0]?.[1]).toEqual({ name: 'B', price: 5 });
     expect(result.current.isEditing(7)).toBe(false);
     expect(result.current.savingRows.size).toBe(0);
     expect(onSaveSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes a relation the way the adapter of the grid does', async () => {
+    const adapter = {
+      ...HydraAdapter,
+      serializeEntityRef: vi.fn(() => 'ref:9'),
+    };
+    const { result, patch } = setup({
+      adapter,
+      fields: [
+        entityField('/api/categories', 'id', 'name').name('category').label('Categoría').build(),
+      ],
+    });
+
+    act(() => result.current.startEdit({ id: 7, category: 9 }));
+    await act(async () => {
+      await result.current.saveRow(7);
+    });
+
+    expect(adapter.serializeEntityRef).toHaveBeenCalled();
+    expect(patch.mock.calls[0]?.[1]).toEqual({ category: 'ref:9' });
   });
 
   it('does not send a row with a required field left empty', async () => {

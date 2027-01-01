@@ -241,11 +241,20 @@ export function useInlineEdit({
     const editableFields = fs.filter(canEditFieldInline);
     const serialized = serializeFormFields(draft, editableFields, {
       uploadedFiles: [],
+      adapter: a,
       getFieldValue: (name) => draft[name],
+    });
+    // A PATCH carries what a person could change here and nothing else. The draft is the whole row
+    // as it was loaded: its identity, read-only values and relations that arrived as embedded
+    // objects. Sent back untouched, such a relation is refused by API Platform as a nested document,
+    // and a value somebody else changed meanwhile would be written over with the old one.
+    const body: DataRecord = {};
+    editableFields.forEach((field) => {
+      if (field.name in serialized) body[field.name] = serialized[field.name];
     });
 
     try {
-      await http.patch(a.buildItemUrl(u, key as string | number), serialized);
+      await http.patch(a.buildItemUrl(u, key as string | number), body);
       setDraftRows((prev) => {
         const next = new Map(prev);
         next.delete(key);
